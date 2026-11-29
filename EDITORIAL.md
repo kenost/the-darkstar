@@ -1,0 +1,21 @@
+# Editorial approach
+
+The Darkstar is a daily paper about **black holes, neutron stars, and the instruments and people studying them**. Its comparative advantage is narrow focus, a dated archive, primary-paper links, and multiple levels of explanation. It is AI-assisted and source-audited, not independently reported or human fact-checked.
+
+## Techniques worth adopting
+
+- **Astrobites:** Introduce the one prerequisite a reader needs, then explain the paper's physical question and method without presuming graduate training. Link the original study. Do not turn every story into a generic beginner's primer.
+- **AAS Nova:** Follow problem → method → result → interpretation. Use a visual when it clarifies geometry, measurement or structure; a caption should explain the evidence, not duplicate paragraphs. Do not copy or reuse paper figures without checking their rights and scientific context.
+- **APS Physics viewpoints:** Make the method and its limitations interesting in their own right. Put a result in a research lineage when the source introduction or verified earlier papers supports it. Do not invent a historical narrative.
+- **Quanta:** Lead with a real unresolved question and show why an answer matters. Quanta's interviews, quotations, reporting and human fact-checking are **not** available to this automated publisher; never simulate them.
+- **Universe Today:** Credit research and image sources clearly and keep the prose approachable. Avoid drifting into general space news outside the compact-object beat.
+
+These are editorial principles, not templates or text to imitate.
+
+## Preventing repetitive editions
+
+The publisher excludes used arXiv IDs and similar paper titles, tracks the recent issue's primary questions through titles and decks, and builds a shortlist across coarse beats: pulsars/magnetars, mergers/gravitational waves, accretion/jets, neutron-star interiors, origins/populations, gravity/horizons, and other compact-object observations. The editor should also vary evidence type—observations, theory, simulations, methods and null results—and story lens. A repeat beat is welcome for a genuinely new result; a weak paper is not welcome merely to fill a category. Article count follows the strength of available research, not a diversity quota.
+
+Useful compact-object lenses include: how a pulse or gravitational wave is extracted from noise; what the neutron-star equation of state can actually constrain; how a telescope or detector's selection bias shapes a population claim; the distinction between a black-hole image, a jet model and a simulation; what a non-detection rules out; and how a team built a method across earlier publications. Every specific claim still needs support in the assigned primary source or verified earlier papers.
+
+Review the dated issue archive periodically for repeated **questions and explanatory arcs**, not just repeated nouns. “Black hole” is the scope, not evidence of duplication.
