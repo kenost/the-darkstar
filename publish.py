@@ -147,7 +147,7 @@ def prior_issues():
 
 def fetch_papers():
     params = {"search_query": "cat:astro-ph.HE OR cat:gr-qc", "start": 0,
-              "max_results": 100, "sortBy": "submittedDate", "sortOrder": "descending"}
+              "max_results": 250, "sortBy": "submittedDate", "sortOrder": "descending"}
     response = requests.get("https://export.arxiv.org/api/query", params=params, headers=HEADERS, timeout=35)
     response.raise_for_status()
     feed = ET.fromstring(response.content)
@@ -216,7 +216,8 @@ def plan_papers(candidates, previous):
               "insightful theory. Avoid speculative claims and weak marginal relevance. Include black "
               "holes and neutron stars if strong papers exist for both. Choose order: strongest lead "
               "first, an accessible explainer second, other strong papers next, and a collaborative "
-              "paper suitable for a team-focused story last. Avoid papers/angles resembling these "
+              "paper with at least two authors and a documented earlier collaboration suitable for a team-focused story last. "
+              "Never put a single-author paper in the team slot. Avoid papers/angles resembling these "
               "prior headlines: " + json.dumps(prior_titles[:60]) + ". Candidates: " +
               json.dumps(inputs, ensure_ascii=False) +
               '. Return JSON object {"ids":[arxiv IDs in selected order],"reason":"one sentence"}.')
@@ -228,9 +229,10 @@ def plan_papers(candidates, previous):
     return [lookup[i] for i in ids]
 
 
-def article_kinds(count):
-    # A varied edition needs one lead, one accessible piece, and one team story.
-    return ["lead", "accessible"] + ["analysis" if i % 2 == 0 else "accessible" for i in range(count - 3)] + ["people"]
+def article_kinds(count, has_people=True):
+    # A profile appears only when earlier publications can support a real team story.
+    others = count - (3 if has_people else 2)
+    return ["lead", "accessible"] + ["analysis" if i % 2 == 0 else "accessible" for i in range(others)] + (["people"] if has_people else [])
 
 
 def enrich_with_fulltext(papers):
@@ -266,42 +268,60 @@ def enrich_team_history(paper):
         parts = re.findall(r"[A-Za-z]+", name)
         return (parts[-1].lower(), "".join(p[0].lower() for p in parts[:-1])) if len(parts) >= 2 else ("", "")
 
+    def plain(markup):
+        return clean(html.unescape(re.sub(r"<[^>]+>", " ", markup)))
+
     history = {}
     individual = {}
-    # Surname searches recover papers that use initials instead of full given names.
-    rare_names = paper["authors"][:5]
-    queries = [(f'au:"{name}"', name) for name in paper["authors"]]
-    queries += [(f'au:"{name.split()[-1]}"', None) for name in rare_names]
-    for query, searched_name in queries:
+    # arXiv's author search is faster and more dependable here than its rate-limited Atom API.
+    # Limit the searches so a large author list cannot stall daily publication.
+    names = list(dict.fromkeys(paper["authors"][:3] + paper["authors"][-1:]))
+    for searched_name in names:
         try:
-            response = requests.get("https://export.arxiv.org/api/query",
-                                    params={"search_query": query, "start": 0,
-                                            "max_results": 40, "sortBy": "submittedDate", "sortOrder": "descending"},
-                                    headers=HEADERS, timeout=18)
+            response = requests.get("https://arxiv.org/search/",
+                                    params={"query": searched_name, "searchtype": "author", "abstracts": "show",
+                                            "order": "-announced_date_first", "size": 50},
+                                    headers=HEADERS, timeout=12)
             response.raise_for_status()
-            feed = ET.fromstring(response.content)
-            for entry in feed.findall("a:entry", ATOM):
-                url = clean(entry.findtext("a:id", "", ATOM))
-                paper_id = url.rsplit("/", 1)[-1].split("v")[0]
+            for entry in re.findall(r'<li class="arxiv-result">(.*?)</li>', response.text, re.S):
+                link = re.search(r'href="https://arxiv.org/abs/([^"?]+)', entry)
+                title = re.search(r'<p class="title[^>]*>(.*?)</p>', entry, re.S)
+                author_line = re.search(r'<p class="authors">(.*?)</p>', entry, re.S)
+                if not (link and title and author_line):
+                    continue
+                paper_id = link.group(1).split("v")[0]
                 if paper_id == paper["id"] or paper_id in history:
                     continue
-                authors = [clean(a.findtext("a:name", "", ATOM)) for a in entry.findall("a:author", ATOM)]
+                authors = [plain(a) for a in re.findall(r'<a[^>]*>(.*?)</a>', author_line.group(1), re.S)]
                 # Require another current-team author to reduce same-name identity errors.
                 author_keys = {identity_key(a) for a in authors}
                 overlap = [a for a in paper["authors"] if identity_key(a) in author_keys]
                 if not overlap:
                     continue
+                original = re.search(r'>originally announced</span>\s*([A-Za-z]+ \d{4})', entry)
+                date_match = re.search(r'>Submitted</span>\s*(\d{1,2} [A-Za-z]+, \d{4})', entry)
+                published = ""
+                if original:
+                    try:
+                        published = dt.datetime.strptime(original.group(1), "%B %Y").strftime("%Y-%m")
+                    except ValueError:
+                        pass
+                if not published and date_match:
+                    try:
+                        published = dt.datetime.strptime(date_match.group(1), "%d %B, %Y").date().isoformat()
+                    except ValueError:
+                        pass
+                abstract = re.search(r'<span class="abstract-full[^>]*>(.*?)</span>', entry, re.S)
                 record = {"id": paper_id, "url": f"https://arxiv.org/abs/{paper_id}",
-                          "title": clean(entry.findtext("a:title", "", ATOM)),
-                          "published": entry.findtext("a:published", "", ATOM)[:10],
-                          "abstract": clean(entry.findtext("a:summary", "", ATOM))[:1800],
+                          "title": plain(title.group(1)), "published": published,
+                          "abstract": plain(abstract.group(1))[:1800] if abstract else "",
                           "shared_authors": overlap}
                 if len(overlap) >= 2:
                     history[paper_id] = record
-                elif (searched_name and searched_name in authors and
-                      re.search(r"pulsar|radio|LOFAR|neutron|black hole|astronom|Crab", record["title"], re.I)):
+                elif (searched_name in authors and
+                      re.search(r"pulsar|radio|LOFAR|neutron|black hole|astronom|Crab|magnetar|gravitational|transient|compact|timing|accretion", record["title"], re.I)):
                     individual.setdefault(searched_name, []).append(record)
-        except (requests.RequestException, ET.ParseError):
+        except requests.RequestException:
             continue
     ranked = sorted(history.values(), key=lambda p: (len(p["shared_authors"]), p["published"]), reverse=True)
     selected = ranked[:6]
@@ -319,6 +339,36 @@ def enrich_team_history(paper):
             selected["profiled_author"] = name
             paper["individual_history"].append(selected)
     return paper
+
+
+def select_profile_paper(papers, candidates, excluded_ids=()):
+    """Use a documented collaboration for the profile; search alternatives before giving up."""
+    options = papers[-1:] + papers[1:-1] + [p for p in candidates if p not in papers]
+    checked = set()
+    for candidate in options:
+        if len(checked) >= 16:
+            break
+        if candidate["id"] in checked or candidate["id"] in excluded_ids or len(candidate["authors"]) < 2:
+            continue
+        checked.add(candidate["id"])
+        enrich_team_history(candidate)
+        shared = candidate["team_history"]
+        individual = candidate["individual_history"]
+        if len(shared) < 2 and not (shared and len(individual) >= 2):
+            continue
+        if candidate in papers:
+            index = papers.index(candidate)
+            papers[index], papers[-1] = papers[-1], papers[index]
+        else:
+            papers[-1] = candidate
+        print(f"Profile source: {candidate['id']} with {len(shared)} shared and {len(individual)} individual earlier papers")
+        return True
+    print("No sufficiently documented team found; publishing research stories without a forced profile", file=sys.stderr)
+    return False
+
+
+class ProfileAuditTooShort(ValueError):
+    """The audited profile needs a better-documented team or a non-profile fallback."""
 
 
 def gemini(payload, model, timeout=90, attempts=3):
@@ -348,12 +398,14 @@ def gemini(payload, model, timeout=90, attempts=3):
     raise RuntimeError(f"Gemini {model} failed ({last_error}); check quota and model access")
 
 
-def draft_articles(papers, previous):
+def draft_articles(papers, previous, has_people=True):
     prior_titles = [a["title"] for issue in previous[:14] for a in issue.get("articles", [])]
     source_data = [{k: p.get(k, "") for k in ("id", "url", "title", "authors", "published", "abstract", "fulltext_excerpt", "frontmatter_excerpt", "team_history", "individual_history")} for p in papers]
-    kinds = article_kinds(len(papers))
+    kinds = article_kinds(len(papers), has_people)
+    profile_brief = ("People = an 800-950 word reported profile in 6-8 paragraphs about the researchers and their collaboration, NOT another summary of the current paper. Use the current paper as a timely opening, then devote most of the story to the team's locations (only if explicit in frontmatter), previous shared and individual publications, research specialties demonstrated by those works, and the documented sequence of collaboration. Look for prior papers with several current authors: these can show a real earlier collaboration more clearly than vague claims about how a team formed. Name individuals and what their documented work studies; do not assign roles within the new paper unless stated. Academic degrees, career history, quotes, and motivations require explicit evidence in supplied sources; omit them if absent. A modest inference about how their interests converged is welcome when the publication trail supports it, but do not invent personal backstories. If a detail cannot be established, omit it without an aside about not knowing; avoid defensive caveats and process commentary. If the people paper has a long author list, feature several named contributors and accurately describe the rest as a team. Mention 4-8 earlier papers by title or topic and include their arXiv IDs in supporting_source_ids. The people story should read as a vivid substantive profile, not a list of abstract summaries."
+                     if has_people else "No people profile is assigned today because no candidate had enough verified earlier publications. Write the assigned research reports; do not invent a team story.")
     prompt = f"""You are the careful science editor of The Darkstar, a traditional daily newspaper about black holes and neutron stars.
-Write exactly {len(papers)} ORIGINAL articles, one for each input paper, in paper order. Assigned article types in order: {json.dumps(kinds)}. Lead = in-depth reported explainer, 450-650 words. Accessible = lay-reader explainer, 250-400 words. Analysis = in-depth methods/limitations piece, 300-450 words. People = an 800-950 word reported profile in 6-8 paragraphs about the researchers and their collaboration, NOT another summary of the current paper. Use the current paper as a timely opening, then devote most of the story to the team's locations (only if explicit in frontmatter), previous shared and individual publications, research specialties demonstrated by those works, and the documented sequence of collaboration. Look for prior papers with several current authors: these can show a real earlier collaboration more clearly than vague claims about how a team formed. Name individuals and what their documented work studies; do not assign roles within the new paper unless stated. Academic degrees, career history, quotes, and motivations require explicit evidence in supplied sources; omit them if absent. A modest inference about how their interests converged is welcome when the publication trail supports it, but do not invent personal backstories. If a detail cannot be established, omit it without an aside about not knowing; avoid defensive caveats and process commentary. If the people paper has a long author list, feature several named contributors and accurately describe the rest as a team. Mention 4-8 earlier papers by title or topic and include their arXiv IDs in supporting_source_ids. The people story should read as a vivid substantive profile, not a list of abstract summaries.
+Write exactly {len(papers)} ORIGINAL articles, one for each input paper, in paper order. Assigned article types in order: {json.dumps(kinds)}. Lead = in-depth reported explainer, 450-650 words. Accessible = lay-reader explainer, 250-400 words. Analysis = in-depth methods/limitations piece, 300-450 words. {profile_brief}
 
 This is explanatory science journalism, not a rewritten abstract. Open with the physical question or tension. Build the causal mechanism in intelligible steps, explain what measurement or model can and cannot tell us, and connect the result to the larger scientific puzzle. Use a clear analogy only when it illuminates the physics, and mark where the analogy breaks. Show the scientist's reasoning, not a list of impressive-sounding results. Vary story structure across the edition. Avoid formulaic 'a new study has...' openings and empty hype.
 
@@ -444,8 +496,8 @@ def audit_articles(articles, papers, image_caption):
         article["supporting_sources"] = articles[i]["supporting_sources"]
     if sum(a.get("visual") is not None for a in audited) > 2:
         raise ValueError("Fact check returned too many visuals")
-    if len(audited[-1]["body"].split()) < 550:
-        raise ValueError("Fact check shortened the people profile below the editorial minimum")
+    if audited[-1]["kind"] == "people" and len(audited[-1]["body"].split()) < 550:
+        raise ProfileAuditTooShort("Fact check shortened the people profile below the editorial minimum")
     return audited, clean(audited_data.get("image_caption")) or image_caption
 
 
@@ -684,15 +736,31 @@ def main():
     if args.dry_run:
         print(json.dumps([{k: p[k] for k in ("id", "title", "url")} for p in candidates], indent=2))
         return
-    papers = enrich_with_fulltext(plan_papers(candidates, previous))
-    enrich_team_history(papers[-1])
-    for paper in papers:
-        paper["url"] = arxiv_reading_url(paper["id"])
-    for paper in papers[-1].get("team_history", []) + papers[-1].get("individual_history", []):
-        paper["url"] = arxiv_reading_url(paper["id"])
-    articles, image_prompt, image_caption = draft_articles(papers, previous)
-    articles, image_caption = audit_articles(articles, papers, image_caption)
-    articles[-1]["photo"] = available_people_photo(papers[-1])
+    papers = plan_papers(candidates, previous)
+    has_people = select_profile_paper(papers, candidates)
+    rejected_profiles = set()
+    for attempt in range(3):
+        papers = enrich_with_fulltext(papers)
+        for paper in papers:
+            paper["url"] = arxiv_reading_url(paper["id"])
+        if has_people:
+            for earlier in papers[-1].get("team_history", []) + papers[-1].get("individual_history", []):
+                earlier["url"] = arxiv_reading_url(earlier["id"])
+        articles, image_prompt, image_caption = draft_articles(papers, previous, has_people)
+        try:
+            articles, image_caption = audit_articles(articles, papers, image_caption)
+            break
+        except ProfileAuditTooShort:
+            rejected_profiles.add(papers[-1]["id"])
+            print(f"Audited team profile for {papers[-1]['id']} lacked enough verified detail; trying another candidate", file=sys.stderr)
+            has_people = attempt == 0 and select_profile_paper(papers, candidates, rejected_profiles)
+            if not has_people:
+                # The next pass reports the selected paper as analysis rather than inventing biography.
+                articles, image_prompt, image_caption = draft_articles(papers, previous, False)
+                articles, image_caption = audit_articles(articles, papers, image_caption)
+                break
+    if has_people:
+        articles[-1]["photo"] = available_people_photo(papers[-1])
     cover = SITE / "assets" / f"{args.date}-cover.png"
     cover_credit = "AI-generated editorial illustration"
     if args.cover_file:
