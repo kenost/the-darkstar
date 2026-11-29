@@ -2,7 +2,7 @@
 
 [Read the latest edition](https://kenost.github.io/the-darkstar/) · [Browse previous editions](https://kenost.github.io/the-darkstar/#archive)
 
-**The Darkstar** is a daily, newspaper-style guide to research on black holes, neutron stars, and the people who study them. Each edition mixes accessible explainers with deeper analysis and a profile of a recent research team. Stories link to the original publications, usually arXiv preprints.
+**The Darkstar** is a daily, newspaper-style guide to research on black holes, neutron stars, and the people who study them. Each edition mixes accessible explainers with deeper analysis, and includes a team profile when earlier publications support one. Stories link to the original publications, usually arXiv preprints.
 
 ## What this repository contains
 
