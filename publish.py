@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Generate a source-grounded, static daily newspaper edition."""
 import argparse
-import base64
 import datetime as dt
 from email.utils import format_datetime
 import html
@@ -14,7 +13,6 @@ import random
 import shutil
 import subprocess
 import sys
-import time
 import tempfile
 import uuid
 import xml.etree.ElementTree as ET
@@ -30,10 +28,9 @@ SITE = ROOT / "site"
 CANONICAL_BASE = "https://kenost.github.io/the-darkstar/"
 FEED_URL = CANONICAL_BASE + "feed.xml"
 FOLLOW_URL = "https://follow.it/feeds?enter-website=" + CANONICAL_BASE
-API = "https://generativelanguage.googleapis.com/v1beta/models"
 SOL_MODEL = os.getenv("DARKSTAR_SOL_MODEL", "openai/gpt-6-sol")
 TERRA_MODEL = os.getenv("DARKSTAR_TERRA_MODEL", "openai/gpt-6.1-terra")
-IMAGE_MODEL = os.getenv("DARKSTAR_IMAGE_MODEL", "gemini-2.5-flash-image")
+IMAGE_MODEL = os.getenv("DARKSTAR_IMAGE_MODEL", "openai/gpt-image-2.5-flare")
 OPENCLAW_BIN = os.getenv("DARKSTAR_OPENCLAW_BIN", str(Path.home() / ".npm-global/bin/openclaw"))
 OPENCLAW_AGENT = os.getenv("DARKSTAR_OPENCLAW_AGENT", "darkstar-editor")
 ATOM = {"a": "http://www.w3.org/2005/Atom"}
@@ -412,34 +409,11 @@ class ProfileAuditTooShort(ValueError):
     """The audited profile needs a better-documented team or a non-profile fallback."""
 
 
-def gemini(payload, model, timeout=90, attempts=3):
-    key = os.getenv("GEMINI_API_KEY")
-    if not key:
-        raise RuntimeError("GEMINI_API_KEY is not set")
-    models = [model]
-    last_error = "unknown error"
-    for current_model in models:
-        url = f"{API}/{current_model}:generateContent"
-        for attempt in range(attempts):
-            try:
-                response = requests.post(url, params={"key": key}, json=payload, timeout=timeout)
-            except requests.RequestException as exc:
-                last_error = f"network {type(exc).__name__}"
-                if attempt < attempts - 1:
-                    time.sleep(3 * (attempt + 1))
-                    continue
-                break
-            if response.ok:
-                return response.json()
-            last_error = f"HTTP {response.status_code}"
-            if response.status_code not in (429, 500, 502, 503, 504):
-                break
-            if attempt < attempts - 1:
-                time.sleep(3 * (attempt + 1))
-    raise RuntimeError(f"Gemini {model} failed ({last_error}); check quota and model access")
+class ReviewNeedsRevision(ValueError):
+    """The auditor found a source-grounded issue that needs a writer pass."""
 
 
-def draft_articles(papers, previous, has_people=True):
+def draft_articles(papers, previous, has_people=True, revision_articles=None, reviewer_feedback=None):
     prior_titles = [a["title"] for issue in previous[:14] for a in issue.get("articles", [])]
     recent_angles = [{"title": article["title"], "deck": article.get("deck", "")}
                      for issue in previous[:3] for article in issue.get("articles", [])]
@@ -467,6 +441,13 @@ Avoid duplicate angles or repeated wording from recent stories: {json.dumps(rece
 Input sources: {json.dumps(source_data, ensure_ascii=False)}
 
 Return JSON object with keys: articles (array of {len(papers)} objects: kind, title, deck, body, source_ids, supporting_source_ids, visual, equations), image_prompt, image_caption. Kinds exactly as assigned above."""
+    if reviewer_feedback:
+        prompt += ("\nREVISION REQUEST FROM THE INDEPENDENT REVIEWER: " + clean(reviewer_feedback)[:1500] +
+                   "\nRepair only affected parts using the supplied primary sources. Preserve valid reporting "
+                   "and required source IDs; do not invent facts to meet a length target. Return the complete "
+                   "edition in the same JSON schema.")
+        if revision_articles:
+            prompt += "\nPrevious draft: " + json.dumps(revision_articles, ensure_ascii=False)[:35000]
     raw = gateway_text(prompt, SOL_MODEL, "draft", timeout=600, thinking="medium")
     data = parse_ai_json(raw)
     articles = data["articles"]
@@ -500,7 +481,7 @@ Return JSON object with keys: articles (array of {len(papers)} objects: kind, ti
     return articles, data["image_prompt"], image_caption
 
 
-def audit_articles(articles, papers, image_caption):
+def audit_articles(articles, papers, image_caption, retry_hint=None):
     """Second-pass source check; reject or remove claims unsupported by the abstracts."""
     submitted = [{k: a.get(k) for k in ("kind", "title", "deck", "body", "source_ids", "supporting_source_ids", "visual", "equations")} for a in articles]
     sources = [{k: p.get(k, "") for k in ("id", "title", "abstract", "authors", "fulltext_excerpt", "frontmatter_excerpt", "team_history", "individual_history")} for p in papers]
@@ -518,11 +499,24 @@ def audit_articles(articles, papers, image_caption):
               "Check each visual prompt/caption/alt too. Keep only a source-grounded illustrative scene that adds visual understanding; remove a text-card, flowchart, or unsupported image by setting visual:null. No words or labels within the image. "
               "Check each equation against the source and its explanation. Keep only an equation that is accurate and useful; otherwise use equations:[]. "
               "Check the cover caption against the FIRST paper and revise any unsupported claim; explain the scene rather than AI production. "
-              "No LaTeX or backslash notation in body prose; LaTeX is allowed only in equations[].latex. Return JSON object with articles array; each object has kind,title,deck,body,source_ids,supporting_source_ids,visual,equations, plus image_caption string. "
+              "No LaTeX or backslash notation in body prose; LaTeX is allowed only in equations[].latex. "
+              "If a material source problem cannot be repaired by simply removing or correcting a claim, "
+              "return a concise revision_requests array specifying what the writer must fix and which source "
+              "supports the repair. Otherwise set revision_requests to []. Never approve unsupported claims "
+              "merely to avoid a retry. Return JSON object with articles array; each object has "
+              "kind,title,deck,body,source_ids,supporting_source_ids,visual,equations, plus image_caption "
+              "string and revision_requests array. "
               "Sources: " + json.dumps(sources, ensure_ascii=False) + " Drafts: " +
               json.dumps(submitted, ensure_ascii=False) + " Cover caption: " + image_caption)
+    if retry_hint:
+        prompt += " Previous review output was invalid: " + clean(retry_hint)[:500] + ". Correct the format and review again."
     raw = gateway_text(prompt, TERRA_MODEL, "audit", timeout=600, thinking="medium")
     audited_data = parse_ai_json(raw)
+    revision_requests = audited_data.get("revision_requests") or []
+    if not isinstance(revision_requests, list) or any(not isinstance(x, str) for x in revision_requests):
+        raise ValueError("Fact check returned invalid revision requests")
+    if revision_requests:
+        raise ReviewNeedsRevision("; ".join(clean(x) for x in revision_requests)[:1500])
     audited = audited_data["articles"]
     if len(audited) != len(papers):
         raise ValueError("Fact check returned incomplete edition")
@@ -550,22 +544,81 @@ def audit_articles(articles, papers, image_caption):
     return audited, clean(audited_data.get("image_caption")) or image_caption
 
 
+def draft_and_review(papers, previous, has_people, max_writer_passes=3):
+    """Pass specific review feedback to the writer; never publish an unaudited repair."""
+    feedback = None
+    prior_draft = None
+    for writer_pass in range(max_writer_passes):
+        try:
+            articles, image_prompt, image_caption = draft_articles(
+                papers, previous, has_people, prior_draft, feedback)
+        except (ValueError, KeyError, TypeError) as exc:
+            if writer_pass == max_writer_passes - 1:
+                raise
+            feedback = f"The previous draft failed structural validation: {str(exc)[:300]}"
+            print(f"Writer pass {writer_pass + 1} invalid; requesting repair: {exc}", file=sys.stderr)
+            continue
+        try:
+            audited, caption = audit_articles(articles, papers, image_caption)
+            return audited, image_prompt, caption
+        except (ReviewNeedsRevision, ProfileAuditTooShort) as exc:
+            if writer_pass == max_writer_passes - 1:
+                raise
+            feedback = str(exc)
+            prior_draft = articles
+            print(f"Reviewer requested writer revision {writer_pass + 1}: {feedback[:240]}", file=sys.stderr)
+        except (ValueError, KeyError, TypeError) as exc:
+            # A malformed reviewer response is a format problem, not a reason
+            # to make the writer replace otherwise valid research copy.
+            print(f"Reviewer output invalid; retrying review: {exc}", file=sys.stderr)
+            try:
+                audited, caption = audit_articles(articles, papers, image_caption, retry_hint=str(exc))
+                return audited, image_prompt, caption
+            except (ReviewNeedsRevision, ProfileAuditTooShort) as review_exc:
+                if writer_pass == max_writer_passes - 1:
+                    raise
+                feedback = str(review_exc)
+                prior_draft = articles
+            # A second malformed review remains fatal: never publish unchecked copy.
+    raise RuntimeError("Writer-reviewer loop exhausted without a verified edition")
+
+
 def create_image(prompt, destination):
     instruction = ("Create a wide, evocative editorial illustration for the front page of a serious astrophysics newspaper. "
                    "Based on this research concept: " + prompt + ". "
                    "Use plausible astronomical forms, deep ink blues, warm ivory and restrained copper highlights. "
                    "No text, labels, charts, logos, people, or false implication that this is a telescope photograph. "
                    "Painterly scientific illustration, landscape composition, strong central focal point.")
-    result = gemini({"contents": [{"parts": [{"text": instruction}]}],
-                     "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]}}, IMAGE_MODEL, 150)
-    for candidate in result.get("candidates", []):
-        for part in candidate.get("content", {}).get("parts", []):
-            inline = part.get("inlineData", part.get("inline_data", {}))
-            if inline.get("data") and inline.get("mimeType", "").startswith("image/"):
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_bytes(base64.b64decode(inline["data"]))
-                return
-    raise RuntimeError("Image model returned no image; edition not published")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".darkstar-cover-", suffix=".png",
+                                     delete=False) as handle:
+        temporary = Path(handle.name)
+    temporary.unlink()
+    command = [OPENCLAW_BIN, "infer", "image", "generate", "--agent", OPENCLAW_AGENT,
+               "--model", IMAGE_MODEL, "--prompt", instruction, "--size", "1536x1024",
+               "--quality", "medium", "--output", str(temporary), "--json"]
+    try:
+        run = subprocess.run(command, text=True, capture_output=True, timeout=240)
+        if run.returncode:
+            raise RuntimeError(f"OpenClaw image route failed (exit {run.returncode})")
+        try:
+            result = json.loads(run.stdout)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("OpenClaw image route returned invalid metadata") from exc
+        outputs = result.get("outputs") or []
+        with temporary.open("rb") as image_file:
+            png_signature = image_file.read(8)
+        if (not result.get("ok") or result.get("provider") != IMAGE_MODEL.split("/", 1)[0]
+                or result.get("model") != IMAGE_MODEL.split("/", 1)[1] or len(outputs) != 1
+                or Path(outputs[0].get("path", "")).resolve() != temporary.resolve()
+                or outputs[0].get("mimeType") != "image/png" or not temporary.is_file()
+                or temporary.stat().st_size < 1000 or png_signature != b"\x89PNG\r\n\x1a\n"):
+            raise RuntimeError("OpenClaw image route returned no verified PNG")
+        temporary.replace(destination)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        raise RuntimeError(f"OpenClaw image route unavailable ({type(exc).__name__})") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def create_svg_cover(prompt, destination, diagram=False):
@@ -816,9 +869,8 @@ def main():
         if has_people:
             for earlier in papers[-1].get("team_history", []) + papers[-1].get("individual_history", []):
                 earlier["url"] = arxiv_reading_url(earlier["id"])
-        articles, image_prompt, image_caption = draft_articles(papers, previous, has_people)
         try:
-            articles, image_caption = audit_articles(articles, papers, image_caption)
+            articles, image_prompt, image_caption = draft_and_review(papers, previous, has_people)
             break
         except ProfileAuditTooShort:
             rejected_profiles.add(papers[-1]["id"])
@@ -826,8 +878,7 @@ def main():
             has_people = attempt == 0 and select_profile_paper(papers, candidates, rejected_profiles)
             if not has_people:
                 # The next pass reports the selected paper as analysis rather than inventing biography.
-                articles, image_prompt, image_caption = draft_articles(papers, previous, False)
-                articles, image_caption = audit_articles(articles, papers, image_caption)
+                articles, image_prompt, image_caption = draft_and_review(papers, previous, False)
                 break
     if has_people:
         articles[-1]["photo"] = available_people_photo(papers[-1])
