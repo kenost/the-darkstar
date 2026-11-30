@@ -472,6 +472,7 @@ Return JSON object with keys: articles (array of {len(papers)} objects: kind, ti
     articles = data["articles"]
     if len(articles) != len(papers) or not data.get("image_prompt"):
         raise ValueError("AI returned incomplete edition")
+    limit_optional_visuals(articles)
     for index, article in enumerate(articles):
         if article.get("kind") != kinds[index]:
             raise ValueError("Unexpected article section")
@@ -525,6 +526,7 @@ def audit_articles(articles, papers, image_caption):
     audited = audited_data["articles"]
     if len(audited) != len(papers):
         raise ValueError("Fact check returned incomplete edition")
+    limit_optional_visuals(audited)
     for i, article in enumerate(audited):
         if article.get("kind") != articles[i]["kind"] or article.get("source_ids") != [papers[i]["id"]]:
             raise ValueError("Fact check altered article/source assignment")
@@ -656,6 +658,27 @@ def valid_visual(visual):
     return (isinstance(visual, dict) and visual.get("type") == "illustration" and
             all(isinstance(visual.get(key), str) and 12 <= len(clean(visual[key])) <= 700
                 for key in ("prompt", "caption", "alt")))
+
+
+def limit_optional_visuals(articles, maximum=2):
+    """A surplus or malformed optional illustration must not block an edition."""
+    eligible = []
+    for index, article in enumerate(articles):
+        visual = article.get("visual")
+        if visual is None:
+            continue
+        if index == 0 or not valid_visual(visual):
+            article["visual"] = None
+            continue
+        eligible.append(index)
+    # A people profile may receive a verified photograph separately.
+    preferred = sorted(eligible, key=lambda i: (articles[i].get("kind") == "people", i))
+    keep = set(preferred[:maximum])
+    for index in eligible:
+        if index not in keep:
+            articles[index]["visual"] = None
+    if len(eligible) > maximum:
+        print(f"Kept {maximum} of {len(eligible)} optional in-article visuals", file=sys.stderr)
 
 
 def esc(value):

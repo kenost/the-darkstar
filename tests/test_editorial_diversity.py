@@ -4,6 +4,16 @@ import publish
 
 
 class EditorialDiversityTests(unittest.TestCase):
+    def test_extra_optional_visuals_are_trimmed_without_losing_profile(self):
+        visual = {"type": "illustration", "prompt": "A compact star beside a disk",
+                  "caption": "Conceptual view of the source geometry.",
+                  "alt": "A compact star and its surrounding disk."}
+        articles = [{"kind": kind, "visual": visual.copy()} for kind in
+                    ("lead", "accessible", "analysis", "accessible", "people")]
+        publish.limit_optional_visuals(articles)
+        self.assertEqual([a["visual"] is not None for a in articles],
+                         [False, True, True, False, False])
+
     def test_shortlist_keeps_distinct_beat_among_many_pulsar_papers(self):
         pulsars = [{"id": str(i), "title": f"Pulsar topic{chr(97 + i // 26)}{chr(97 + i % 26)}",
                     "abstract": "Telescope data from a pulsar timing survey"} for i in range(30)]
