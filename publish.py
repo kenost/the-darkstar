@@ -28,7 +28,7 @@ SITE = ROOT / "site"
 CANONICAL_BASE = "https://kenost.github.io/the-darkstar/"
 FEED_URL = CANONICAL_BASE + "feed.xml"
 FOLLOW_URL = "https://follow.it/feeds?enter-website=" + CANONICAL_BASE
-SOL_MODEL = os.getenv("DARKSTAR_SOL_MODEL", "openai/gpt-6-sol")
+SOL_MODEL = os.getenv("DARKSTAR_SOL_MODEL", "openai/gpt-6.2-sol")
 TERRA_MODEL = os.getenv("DARKSTAR_TERRA_MODEL", "openai/gpt-6.1-terra")
 IMAGE_MODEL = os.getenv("DARKSTAR_IMAGE_MODEL", "openai/gpt-image-2.5-flare")
 OPENCLAW_BIN = os.getenv("DARKSTAR_OPENCLAW_BIN", str(Path.home() / ".npm-global/bin/openclaw"))
