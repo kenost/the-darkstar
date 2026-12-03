@@ -2,6 +2,15 @@
 
 The Darkstar is a daily paper about **black holes, neutron stars, and the instruments and people studying them**. Its comparative advantage is narrow focus, a dated archive, primary-paper links, and multiple levels of explanation. It is AI-assisted and source-audited, not independently reported or human fact-checked.
 
+## Explicit reader levels
+
+- **Foundations** explains one prerequisite and a paper's central result for a curious reader without specialist physics. Jargon is defined; mathematics is normally unnecessary.
+- **Lead** assumes general science literacy and explores the question, evidence, and limits with more depth.
+- **Advanced · research briefing** is for readers already familiar with compact-object physics. It summarizes the current paper's question, method, main result, assumptions, and limitations compactly, then either examines a technical inference or develops one focused subject/lineage from a few papers actually listed in the current paper's bibliography. Up to two useful, source-grounded equations are allowed, with interpretations. A bibliography lookup is optional: if its metadata cannot be verified, the story stays with the current paper rather than inventing research history.
+- **People** follows a documented collaboration and its earlier publications. Academic degrees, appointments and career history are included only when a public institutional profile linked from the paper can be matched to a named author. A same-name search result is not identity evidence.
+
+The writer and independent reviewer receive the same bounded primary evidence. The publisher validates supporting arXiv IDs and institutional URLs against that evidence. Advanced and foundations labels apply only to newly generated stories under this brief; archive stories are not retroactively relabelled. The levels should create genuinely different explanation, not merely different lengths. A cited paper's abstract is not enough to claim a thorough literature review; narrow synthesis and uncertainty are preferable.
+
 ## Techniques worth adopting
 
 - **Astrobites:** Introduce the one prerequisite a reader needs, then explain the paper's physical question and method without presuming graduate training. Link the original study. Do not turn every story into a generic beginner's primer.
