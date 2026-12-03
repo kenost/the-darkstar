@@ -31,6 +31,7 @@ class DiscoveryTests(unittest.TestCase):
         page = publish.render_story(issue, 0)
         self.assertIn(f'<link rel="canonical" href="{publish.CANONICAL_BASE}{path}">', page)
         self.assertIn('<h1>What &lt;b&gt; Makes a Pulsar Tick?</h1>', page)
+        self.assertIn(f'<a class="name" href="{publish.CANONICAL_BASE}" aria-label="The Darkstar — latest issue">', page)
         self.assertIn('timing evidence &amp; its limits', page)
         self.assertEqual(json.loads(page.split('<script type="application/ld+json">')[1].split('</script>')[0])["citation"],
                          "https://arxiv.org/abs/2612.02588")
