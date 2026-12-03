@@ -43,11 +43,37 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertTrue((Path(directory) / publish.story_path(issue, 0) / "index.html").is_file())
                 sitemap = ET.parse(Path(directory) / "sitemap.xml")
                 urls = [x.text for x in sitemap.getroot().iter() if x.tag.endswith("loc")]
-                self.assertEqual(len(urls), 3)
+                self.assertEqual(len(urls), 7)
                 self.assertIn(publish.story_url(issue, 0), urls)
+                self.assertIn(publish.CANONICAL_BASE + "topics/black-holes/", urls)
                 self.assertIn("sitemap.xml", (Path(directory) / "robots.txt").read_text())
                 self.assertIn(publish.story_url(issue, 0), (Path(directory) / "feed.xml").read_text())
+                self.assertTrue((Path(directory) / "topics" / "index.html").is_file())
+                self.assertTrue((Path(directory) / "topics" / "neutron-stars" / "index.html").is_file())
+                self.assertIn("The first paragraph.", (Path(directory) / "index.html").read_text())
                 self.assertNotIn("#story-0", (Path(directory) / "index.html").read_text().split('class="leadgrid"')[1].split('</div>')[0])
+
+    def test_related_links_use_only_older_articles(self):
+        current = self.issue()
+        older = self.issue()
+        older["date"] = "2026-12-01"
+        older["articles"][0]["source"]["id"] = "2612.01833"
+        older["articles"][0]["title"] = "A pulsar clock reveals a hidden glitch"
+        self.assertIn("neutron-stars", publish.article_topics(current["articles"][0]))
+        related = publish.related_stories([current, older], current, 0)
+        self.assertEqual(related, [(older, 0)])
+        page = publish.render_story(current, 0, [current, older])
+        self.assertIn(publish.story_url(older, 0), page)
+        self.assertIn(publish.CANONICAL_BASE + "topics/neutron-stars/", page)
+
+    def test_topics_are_explicit_and_multi_label(self):
+        article = self.issue()["articles"][0]
+        self.assertEqual(publish.article_topics(article), ("neutron-stars",))
+        article["title"] = "Black-hole and neutron-star ringdown in gravitational waves"
+        self.assertEqual(publish.article_topics(article), ("black-holes", "neutron-stars", "gravitational-waves"))
+        article["title"] = "An unusual signal"
+        article["source"]["title"] = "A stellar observation"
+        self.assertEqual(publish.article_topics(article), ())
 
 
 if __name__ == "__main__":
