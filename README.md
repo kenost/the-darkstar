@@ -9,6 +9,14 @@ A daily, static research newspaper about black holes and neutron stars. The publ
 
 The generator runs on Ken's machine because its OpenClaw model authentication is local. Changes to this branch do not themselves deploy an edition. The 07:20 Helsinki timer builds `site/`; the 08:00 timer mirrors that directory to `main`. Commit and push publisher changes to `source` separately. GitHub Pages is configured to serve `main` from its root; it never serves this source branch.
 
+## Search discovery and future monetization
+
+Every saved story has a permanent, paper-ID-based URL such as `issues/2026-12-03/stories/2612.02588/`; changing a headline does not change that path. The front page, dated editions, and RSS entries link to those story pages. Stories have unique titles, descriptions, canonical and social metadata, plus `Article` structured data citing the original preprint. The build writes `sitemap.xml` and a `robots.txt` for the whole archive. On the current GitHub *project* URL, only the origin-root `/robots.txt` is authoritative, so submit the sitemap in Search Console rather than relying on `/the-darkstar/robots.txt`; the latter becomes useful if the site moves to its own domain. `python3 publish.py --rebuild-site` regenerates these pages from the *already audited* issue JSON without calling a model or changing issue content. Public CSS and theme JavaScript are versioned in `public_assets/` and copied into `site/` by that rebuild.
+
+The site owner can add `https://kenost.github.io/the-darkstar/` as a URL-prefix property in [Google Search Console](https://search.google.com/search-console/about). For HTML-file verification, put the exact `google<token>.html` file supplied by Google in `site_support/`, run `python3 publish.py --rebuild-site`, deploy, and verify in Search Console. The build copies only matching verification files to the public root. Then submit `https://kenost.github.io/the-darkstar/sitemap.xml` in Search Console. Search Console account access is required; producing a sitemap does **not** submit or verify the property. If a custom domain is introduced later, update the canonical base and verify the new property before switching it live.
+
+No AdSense code, account, ads, consent manager, or tracking is enabled. If monetization is approved later, the owner can place Google's exact `ads.txt` in `site_support/` for root deployment. An `ads.txt` file alone does not display ads: separately implement the approved ad script/slot, privacy notice and applicable EEA consent handling after editorial and hosting-policy review. Do not put an AdSense publisher ID, a guessed verification token, or placeholder ad code into the site now.
+
 ## Local edition
 
 ```sh

@@ -738,7 +738,64 @@ def esc(value):
     return html.escape(str(value), quote=True)
 
 
-def article_html(article, issue_date, index, prefix=""):
+def story_path(issue, index):
+    """Use the paper ID, not a mutable headline, for the permanent story URL."""
+    paper_id = issue["articles"][index]["source"]["id"]
+    if not re.fullmatch(r"\d{4}\.\d{4,5}", paper_id):
+        raise ValueError(f"Invalid arXiv ID for story URL: {paper_id}")
+    return f'issues/{issue["date"]}/stories/{paper_id}/'
+
+
+def story_url(issue, index):
+    return CANONICAL_BASE + story_path(issue, index)
+
+
+def story_head(issue, index):
+    article = issue["articles"][index]
+    title = article["title"]
+    description = clean(article["deck"])[:300]
+    url = story_url(issue, index)
+    published = issue.get("generated_at", issue["date"] + "T12:00:00+00:00")
+    structured = {"@context": "https://schema.org", "@type": "Article",
+                  "headline": title, "description": description, "url": url,
+                  "datePublished": published, "dateModified": published,
+                  "author": {"@type": "Organization", "name": "The Darkstar"},
+                  "publisher": {"@type": "Organization", "name": "The Darkstar"},
+                  "citation": article["source"]["url"], "isAccessibleForFree": True}
+    image = (article.get("visual_name") or (issue.get("cover_name") if index == 0 else None))
+    if image:
+        structured["image"] = CANONICAL_BASE + "assets/" + image
+    json_ld = json.dumps(structured, ensure_ascii=False).replace("<", "\\u003c")
+    image_meta = (f'<meta property="og:image" content="{esc(structured["image"])}">' if image else "")
+    return (f'<meta name="description" content="{esc(description)}">'
+            f'<link rel="canonical" href="{esc(url)}">'
+            f'<meta property="og:type" content="article">'
+            f'<meta property="og:title" content="{esc(title)} — The Darkstar">'
+            f'<meta property="og:description" content="{esc(description)}">'
+            f'<meta property="og:url" content="{esc(url)}">{image_meta}'
+            f'<meta name="twitter:card" content="summary_large_image">'
+            f'<script type="application/ld+json">{json_ld}</script>')
+
+
+def render_story(issue, index):
+    article = issue["articles"][index]
+    date = issue["date"]
+    prefix = "../../../../"
+    edition_url = CANONICAL_BASE + f"issues/{date}/"
+    neighbours = []
+    for other in (index - 1, index + 1):
+        if 0 <= other < len(issue["articles"]):
+            label = "Previous" if other < index else "Next"
+            neighbours.append(f'<a href="{esc(story_url(issue, other))}">{label}: {esc(issue["articles"][other]["title"])} →</a>')
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9df">{story_head(issue, index)}<link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><title>{esc(article["title"])} — The Darkstar</title><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{prefix}style.css"><script src="{prefix}theme.js" defer></script></head><body>
+<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
+<header class="masthead"><div class="star">✦</div><div class="name">THE DARKSTAR</div><p>Dispatches from the densest places in the universe</p></header>
+<div class="editionbar"><span>{esc(date)}</span><span>OPEN ACCESS STORY</span></div><nav><a href="{esc(edition_url)}">Full edition</a><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
+<main class="single-story"><p class="story-breadcrumb"><a href="{esc(edition_url)}">← {esc(date)} edition</a></p>{article_html(article, date, index, prefix, heading_level=1)}<div class="story-neighbours">{''.join(neighbours)}</div></main>
+<footer><strong>THE DARKSTAR</strong><span>AI-assisted reporting on research preprints; consult the original paper for the full evidence.</span><a href="{esc(edition_url)}">Full edition ↑</a></footer></body></html>'''
+
+
+def article_html(article, issue_date, index, prefix="", heading_level=2):
     kind_label = {"lead": "The lead story", "accessible": "The explainer", "analysis": "In depth", "people": "The people behind the paper"}[article["kind"]]
     paragraphs = [f"<p>{esc(p)}</p>" for p in article["body"].split("\n") if p.strip()]
     photo = article.get("photo")
@@ -773,7 +830,7 @@ def article_html(article, issue_date, index, prefix=""):
                   '</figcaption></figure>')
         paragraphs.insert(min(2, len(paragraphs)), figure)
     return (f'<article class="story" id="story-{index}"><div class="eyebrow">{kind_label}</div>'
-            f'<h2>{esc(article["title"])}</h2><p class="deck">{esc(article["deck"])}</p>'
+            f'<h{heading_level}>{esc(article["title"])}</h{heading_level}><p class="deck">{esc(article["deck"])}</p>'
             f'<div class="byline">THE DARKSTAR SCIENCE DESK · {esc(issue_date)}</div>'
             f'<div class="prose">{"".join(paragraphs)}</div><div class="sourcebox"><strong>Original research</strong><br>'
             f'<a href="{esc(source["url"])}" target="_blank" rel="noopener noreferrer">{esc(source["title"])} ↗</a>'
@@ -785,21 +842,23 @@ def render_issue(issue, previous, prefix=""):
     date = issue["date"]
     canonical_url = CANONICAL_BASE if not prefix else f"{CANONICAL_BASE}issues/{date}/"
     lead = issue["articles"][0]
+    edition_description = clean(lead["deck"])[:300]
+    cover_url = CANONICAL_BASE + "assets/" + issue.get("cover_name", date + "-cover.png")
     archive = [(date, issue)] + [(x["date"], x) for x in previous]
     archive_links = "".join(f'<li><a href="{prefix}issues/{esc(d)}/">{esc(d)} <span>{esc(x["articles"][0]["title"])}</span></a></li>' for d, x in archive[:30])
     nav = '<nav><a href="#today">Today’s edition</a><a href="#stories">Stories</a><a href="#archive">Archive</a><a href="#follow">Follow</a><a href="#about">About</a></nav>'
     def teaser(a, index):
         label = {"accessible": "The explainer", "analysis": "Deep field", "people": "Research people"}[a["kind"]]
-        return f'<a class="teaser" href="#story-{index}"><span class="eyebrow">{label}</span><h3>{esc(a["title"])}</h3><p>{esc(a["deck"])}</p><span class="readmore">Read story ↗</span></a>'
-    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9df"><meta name="description" content="The Darkstar: a daily research newspaper about black holes and neutron stars."><link rel="canonical" href="{esc(canonical_url)}"><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{prefix}feed.xml"><title>The Darkstar — {esc(date)}</title><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{prefix}style.css"><script src="{prefix}theme.js" defer></script></head><body>
+        return f'<a class="teaser" href="{prefix}{story_path(issue, index)}"><span class="eyebrow">{label}</span><h3>{esc(a["title"])}</h3><p>{esc(a["deck"])}</p><span class="readmore">Read story ↗</span></a>'
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9df"><meta name="description" content="{esc(edition_description)}"><link rel="canonical" href="{esc(canonical_url)}"><meta property="og:type" content="website"><meta property="og:title" content="The Darkstar — {esc(date)}"><meta property="og:description" content="{esc(edition_description)}"><meta property="og:url" content="{esc(canonical_url)}"><meta property="og:image" content="{esc(cover_url)}"><meta name="twitter:card" content="summary_large_image"><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{prefix}feed.xml"><title>The Darkstar — {esc(date)}</title><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{prefix}style.css"><script src="{prefix}theme.js" defer></script></head><body>
 <div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
 <header class="masthead" id="today"><div class="star">✦</div><div class="name">THE DARKSTAR</div><p>Dispatches from the densest places in the universe</p></header>
 <div class="editionbar"><span>VOL. {esc(date[:4])} · NO. {esc(date[5:])}</span><span>{esc(dt.date.fromisoformat(date).strftime('%A, %B %d, %Y'))}</span><span>OPEN ACCESS EDITION</span></div>{nav}
 <main><section class="front" aria-label="Front page"><div class="sectionlabel"><span>Today’s front page</span><span>RESEARCH, NOT RUMOUR</span></div>
-<div class="leadgrid"><div class="leadcopy"><div class="eyebrow">BLACK HOLES &amp; NEUTRON STARS / THE LEAD</div><h1><a href="#story-0">{esc(lead["title"])}</a></h1><p class="leaddeck">{esc(lead["deck"])}</p><a class="continue" href="#story-0">Continue reading <span>→</span></a></div><figure class="cover"><img src="{prefix}assets/{esc(issue.get('cover_name', date + '-cover.png'))}" alt="{esc(issue.get('cover_alt', 'Conceptual illustration inspired by the lead research paper'))}"><figcaption>{esc(issue.get('cover_caption', 'Conceptual illustration of the lead research, not a specific observation.'))} <a href="{esc(lead["source"]["url"])}">Original paper ↗</a></figcaption></figure></div>
+<div class="leadgrid"><div class="leadcopy"><div class="eyebrow">BLACK HOLES &amp; NEUTRON STARS / THE LEAD</div><h1><a href="{prefix}{story_path(issue, 0)}">{esc(lead["title"])}</a></h1><p class="leaddeck">{esc(lead["deck"])}</p><a class="continue" href="{prefix}{story_path(issue, 0)}">Continue reading <span>→</span></a></div><figure class="cover"><img src="{prefix}assets/{esc(issue.get('cover_name', date + '-cover.png'))}" alt="{esc(issue.get('cover_alt', 'Conceptual illustration inspired by the lead research paper'))}"><figcaption>{esc(issue.get('cover_caption', 'Conceptual illustration of the lead research, not a specific observation.'))} <a href="{esc(lead["source"]["url"])}">Original paper ↗</a></figcaption></figure></div>
 <div class="teasers" id="stories">{''.join(teaser(a, i) for i, a in enumerate(issue['articles']) if i)}</div></section>
 <div class="rule-title"><span>Inside this edition</span><span>ORIGINAL RESEARCH, MADE READABLE</span></div>
-<div class="article-layout"><div class="article-main">{''.join(article_html(a, date, i, prefix) for i, a in enumerate(issue['articles']))}</div><aside><div class="aside-box"><div class="eyebrow">EDITOR’S NOTE</div><h3>A note on evidence</h3><p>These reports interpret newly posted research preprints. They are not a substitute for the papers, and preprints may change after review.</p></div><div class="aside-box"><div class="eyebrow">IN THIS ISSUE</div><ol>{''.join(f'<li><a href="#story-{i}">{esc(a["title"])}</a></li>' for i, a in enumerate(issue['articles']))}</ol></div></aside></div>
+<div class="article-layout"><div class="article-main">{''.join(article_html(a, date, i, prefix) for i, a in enumerate(issue['articles']))}</div><aside><div class="aside-box"><div class="eyebrow">EDITOR’S NOTE</div><h3>A note on evidence</h3><p>These reports interpret newly posted research preprints. They are not a substitute for the papers, and preprints may change after review.</p></div><div class="aside-box"><div class="eyebrow">IN THIS ISSUE</div><ol>{''.join(f'<li><a href="{prefix}{story_path(issue, i)}">{esc(a["title"])}</a></li>' for i, a in enumerate(issue['articles']))}</ol></div></aside></div>
 <section class="archive" id="archive"><div class="rule-title"><span>Back issues</span><span>THE OBSERVATORY ARCHIVE</span></div><ul>{archive_links}</ul></section>
 <section class="follow" id="follow"><div class="rule-title"><span>Follow The Darkstar</span><span>ONE EDITION, WHEN PUBLISHED</span></div><p>Get a link to each new edition, with its story titles and short introductions. Follow by email through follow.it, or add the RSS feed to your preferred reader.</p><div class="follow-actions"><a class="follow-button" href="{esc(FOLLOW_URL)}" target="_blank" rel="noopener noreferrer">Follow by email ↗</a><a class="feed-link" href="{prefix}feed.xml">RSS feed ↗</a></div><p class="follow-note">On follow.it, enter <code>{esc(FEED_URL)}</code> in the search box and choose email delivery. You can unfollow using the link in any email or from <a href="https://follow.it/followed-feeds" target="_blank" rel="noopener noreferrer">your followed feeds</a>. Delivery may lag publication by several hours.</p></section>
 <section class="about" id="about"><div><div class="eyebrow">ABOUT THE DARKSTAR</div><h2>A daily paper for the extraordinary, held to ordinary standards of evidence.</h2></div><p>Every edition starts with recent, freely available research. AI assists with drafting and illustration; source links, limitations, and preprint status travel with every story. Automated source checks are not independent fact-checking. An automated selection check avoids repeating papers and recent angles. Artwork is conceptual, never passed off as data.</p></section></main>
@@ -829,8 +888,8 @@ def write_feed(issues):
         ET.SubElement(item, "pubDate").text = format_datetime(published.astimezone(dt.timezone.utc), usegmt=True)
         lines = [f'<p><a href="{html.escape(edition_url, quote=True)}">Read the {issue["date"]} edition</a></p>', "<ul>"]
         for index, article in enumerate(issue["articles"]):
-            story_url = f"{edition_url}#story-{index}"
-            lines.append(f'<li><a href="{html.escape(story_url, quote=True)}">{html.escape(article["title"])}</a> — {html.escape(article["deck"])}</li>')
+            article_url = story_url(issue, index)
+            lines.append(f'<li><a href="{html.escape(article_url, quote=True)}">{html.escape(article["title"])}</a> — {html.escape(article["deck"])}</li>')
         lines.append("</ul>")
         ET.SubElement(item, "description").text = "".join(lines)
     destination = SITE / "feed.xml"
@@ -840,19 +899,71 @@ def write_feed(issues):
     temporary.replace(destination)
 
 
+def write_sitemap(issues):
+    namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    ET.register_namespace("", namespace)
+    root = ET.Element(f"{{{namespace}}}urlset")
+    def add(url, modified):
+        item = ET.SubElement(root, f"{{{namespace}}}url")
+        ET.SubElement(item, f"{{{namespace}}}loc").text = url
+        ET.SubElement(item, f"{{{namespace}}}lastmod").text = modified[:10]
+    if issues:
+        add(CANONICAL_BASE, issues[0].get("generated_at", issues[0]["date"]))
+    for issue in issues:
+        modified = issue.get("generated_at", issue["date"])
+        add(f'{CANONICAL_BASE}issues/{issue["date"]}/', modified)
+        for index in range(len(issue["articles"])):
+            add(story_url(issue, index), modified)
+    ET.ElementTree(root).write(SITE / "sitemap.xml", encoding="utf-8", xml_declaration=True)
+    (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {CANONICAL_BASE}sitemap.xml\n")
+
+
+def rebuild_site(issues):
+    """Regenerate public HTML/discovery files from saved, audited issue JSON only."""
+    if not issues:
+        raise RuntimeError("No saved editions to build")
+    SITE.mkdir(exist_ok=True)
+    (SITE / ".nojekyll").touch()
+    for asset in ("style.css", "theme.js"):
+        shutil.copyfile(ROOT / "public_assets" / asset, SITE / asset)
+    for position, issue in enumerate(issues):
+        edition = SITE / "issues" / issue["date"]
+        edition.mkdir(parents=True, exist_ok=True)
+        (edition / "index.html").write_text(render_issue(issue, issues[position + 1:], "../../"))
+        for index in range(len(issue["articles"])):
+            story = SITE / story_path(issue, index)
+            story.mkdir(parents=True, exist_ok=True)
+            (story / "index.html").write_text(render_story(issue, index))
+    (SITE / "index.html").write_text(render_issue(issues[0], issues[1:]))
+    write_feed(issues)
+    write_sitemap(issues)
+    # Search Console and future AdSense proofs are public site files, not credentials.
+    support = ROOT / "site_support"
+    if support.exists():
+        for source in support.iterdir():
+            if source.is_file() and (re.fullmatch(r"google[0-9a-f]+\.html", source.name) or source.name == "ads.txt"):
+                shutil.copyfile(source, SITE / source.name)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--date", default=dt.datetime.now(dt.timezone.utc).date().isoformat())
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--rebuild-site", action="store_true", help="Rebuild all public pages from existing audited issues without model calls")
     parser.add_argument("--cover-file", type=Path, help="Use an externally generated AI cover image for this issue")
     args = parser.parse_args()
     dt.date.fromisoformat(args.date)
     ISSUES.mkdir(exist_ok=True)
+    if args.rebuild_site:
+        issues = prior_issues()
+        rebuild_site(issues)
+        print(f"Rebuilt {len(issues)} editions and {sum(len(x['articles']) for x in issues)} story pages")
+        return
     issue_file = ISSUES / f"{args.date}.json"
     previous = [x for x in prior_issues() if x["date"] != args.date]
     if issue_file.exists() and not args.force and not args.dry_run:
-        write_feed(prior_issues())
+        rebuild_site(prior_issues())
         print(f"Edition {args.date} already exists; nothing changed")
         return
     candidates = shortlist_papers(fetch_papers(), previous)
@@ -919,14 +1030,8 @@ def main():
              "models": {"selection": SOL_MODEL, "draft": SOL_MODEL, "audit": TERRA_MODEL,
                         "svg_cover": SOL_MODEL, "raster_cover": IMAGE_MODEL},
              "generated_at": dt.datetime.now(dt.timezone.utc).isoformat()}
-    markup = render_issue(issue, previous)
-    edition = SITE / "issues" / args.date
-    edition.mkdir(parents=True, exist_ok=True)
-    (edition / "index.html").write_text(render_issue(issue, previous, "../../"))
-    (SITE / "index.html").write_text(markup)
-    (SITE / ".nojekyll").touch()
     issue_file.write_text(json.dumps(issue, ensure_ascii=False, indent=2) + "\n")
-    write_feed([issue] + previous)
+    rebuild_site([issue] + previous)
     print(f"Published {args.date}: {len(articles)} articles, {len(cover.read_bytes())} image bytes")
 
 
