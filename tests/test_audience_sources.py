@@ -6,6 +6,15 @@ import publish
 
 
 class AudienceSourcesTests(unittest.TestCase):
+    def test_three_story_plan_reserves_advanced_third_slot(self):
+        candidates = [{"id": f"2612.0000{i}", "title": "Black hole result", "abstract": "A result",
+                       "authors": ["A. Researcher"], "published": "2026-12-04"} for i in range(3)]
+        with patch.object(publish, "gateway_text", return_value=json.dumps({"ids": [p["id"] for p in candidates],
+                                                                            "reason": "Distinct methods"})) as gateway:
+            publish.plan_papers(candidates, [])
+        self.assertIn("advanced research briefing third", gateway.call_args.args[0])
+        self.assertEqual(publish.article_kinds(3, False), ["lead", "accessible", "analysis"])
+
     def test_bibliography_ids_require_bibliography_and_exclude_current_paper(self):
         front = "arXiv:2612.01833\n" + "body text " * 100
         tail = "\nReferences\n[1] Earlier arXiv:0905.2975v2\n[2] Self arXiv:2612.01833\n"

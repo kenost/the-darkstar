@@ -249,9 +249,11 @@ def plan_papers(candidates, previous):
               "not a quota. Favor significant observational results, useful methods, or genuinely "
               "insightful theory. Avoid speculative claims and weak marginal relevance. Include black "
               "holes and neutron stars if strong papers exist for both. Choose order: strongest lead "
-              "first, an accessible explainer second, other strong papers next, and a collaborative "
-              "paper with at least two authors and a documented earlier collaboration suitable for a team-focused story last. "
-              "Never put a single-author paper in the team slot. Recent stories and their angles: " +
+              "first, an accessible explainer second, and a technically substantial paper suitable for "
+              "an advanced research briefing third. If selecting four or more, reserve the last slot for a collaborative "
+              "paper with at least two authors and a documented earlier collaboration suitable for a team-focused story. "
+              "Never put a single-author paper in the team slot. Do not select a weak fourth paper just to fill it. "
+              "Recent stories and their angles: " +
               json.dumps(recent_stories, ensure_ascii=False) + ". Avoid retelling the same physical question, "
               "method, or result merely because a paper has a new title. Prefer different beats, evidence "
               "types (observation, simulation, theory, instrument/method), and questions within today's issue "
@@ -1156,7 +1158,9 @@ def main():
         print(json.dumps([{k: p[k] for k in ("id", "title", "url")} for p in candidates], indent=2))
         return
     papers = plan_papers(candidates, previous)
-    has_people = select_profile_paper(papers, candidates)
+    # A three-story edition needs foundations, intermediate and advanced coverage;
+    # a profile is the fourth editorial form, never a replacement for advanced.
+    has_people = len(papers) >= 4 and select_profile_paper(papers, candidates)
     rejected_profiles = set()
     for attempt in range(3):
         papers = enrich_with_fulltext(papers)
