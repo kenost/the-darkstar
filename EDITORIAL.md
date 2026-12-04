@@ -11,6 +11,8 @@ The Darkstar is a daily paper about **black holes, neutron stars, and the instru
 
 The writer and independent reviewer receive the same bounded primary evidence. The publisher validates supporting arXiv IDs and institutional URLs against that evidence. Advanced and foundations labels apply only to newly generated stories under this brief; archive stories are not retroactively relabelled. The levels should create genuinely different explanation, not merely different lengths. A cited paper's abstract is not enough to claim a thorough literature review; narrow synthesis and uncertainty are preferable.
 
+A three-story issue reserves its slots for a lead, a foundations explainer and an advanced briefing. A people profile is the fourth editorial form when there is a sufficiently documented team and a strong fourth paper; it must not displace the advanced slot or justify a weak selection.
+
 ## Techniques worth adopting
 
 - **Astrobites:** Introduce the one prerequisite a reader needs, then explain the paper's physical question and method without presuming graduate training. Link the original study. Do not turn every story into a generic beginner's primer.
