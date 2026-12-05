@@ -83,6 +83,38 @@ class DiscoveryTests(unittest.TestCase):
         article["source"]["title"] = "A stellar observation"
         self.assertEqual(publish.article_topics(article), ())
 
+    def test_topic_badges_follow_titles_before_ingresses_everywhere(self):
+        issue = self.issue()
+        lead = issue["articles"][0]
+        lead["title"] = "Black-hole and neutron-star ringdown in gravitational waves"
+        second = dict(lead, kind="accessible", title="Crab giant pulses in gravitational waves",
+                      source=dict(lead["source"], id="2612.02589", title="Crab Giant Pulses"))
+        issue["articles"].append(second)
+        badges = publish.topic_badges(lead)
+        for slug in ("black-holes", "neutron-stars", "gravitational-waves"):
+            self.assertIn(f'topics/{slug}/', badges)
+        front = publish.render_issue(issue, [])
+        self.assertIn(f'</h1>{badges}<p class="leaddeck">', front)
+        self.assertIn(f'</h3>{publish.topic_badges(second)}<p>', front)
+        self.assertIn(f'</h2>{badges}<p class="deck">', front)
+        story = publish.render_story(issue, 0)
+        self.assertIn(f'</h1>{badges}<p class="deck">', story)
+        self.assertEqual(story.count('class="topic-badges"'), 1)
+        index = publish.render_topic_page([issue])
+        self.assertIn(f'</a>{badges}<p>{publish.esc(lead["deck"])}</p>', index)
+
+    def test_rebuilt_back_issue_gets_topic_badges(self):
+        issue = self.issue()
+        issue["articles"][0]["title"] = "Black-hole gravitational waves"
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(publish, "SITE", Path(directory)):
+                publish.rebuild_site([issue])
+                dated = (Path(directory) / "issues" / issue["date"] / "index.html").read_text()
+                story = (Path(directory) / publish.story_path(issue, 0) / "index.html").read_text()
+                self.assertIn('topics/black-holes/', dated)
+                self.assertIn('topics/gravitational-waves/', dated)
+                self.assertIn('class="topic-badges"', story)
+
     def test_foundations_link_only_explicit_objects_in_source_title(self):
         article = self.issue()["articles"][0]
         article["kind"] = "accessible"

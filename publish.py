@@ -840,7 +840,7 @@ def story_url(issue, index):
 
 TOPICS = (
     ("black-holes", "Black holes", r"black[ -]holes?|\bkerr\b"),
-    ("neutron-stars", "Neutron stars & pulsars", r"neutron[ -]stars?|\bpulsars?\b|\bmagnetars?\b"),
+    ("neutron-stars", "Neutron stars & pulsars", r"neutron[ -]stars?|\bpulsars?\b|\bmagnetars?\b|\bCrab Giant Pulses\b"),
     ("gravitational-waves", "Gravitational waves", r"gravitational[ -]waves?|\bwaveforms?\b|\bligo\b|\bvirgo\b|\bquasi[ -]?normal\b|\bringdown\b|pulsar timing arrays?"),
 )
 
@@ -849,6 +849,14 @@ def article_topics(article):
     """Apply conservative, explainable labels from visible titles, not AI guesses."""
     evidence = article["title"] + " " + article["source"]["title"]
     return tuple(slug for slug, _, pattern in TOPICS if re.search(pattern, evidence, re.I))
+
+
+def topic_badges(article):
+    """Linked topic labels for every visible story title and ingress."""
+    labels = {slug: label for slug, label, _ in TOPICS}
+    links = "".join(f'<a href="{esc(CANONICAL_BASE)}topics/{slug}/">{esc(labels[slug])}</a>'
+                    for slug in article_topics(article))
+    return f'<div class="topic-badges" aria-label="Article topics">{links}</div>' if links else ""
 
 
 def article_guides(article):
@@ -928,9 +936,6 @@ def render_story(issue, index, issues=None):
     date = issue["date"]
     prefix = "../../../../"
     edition_url = CANONICAL_BASE + f"issues/{date}/"
-    topic_labels = {slug: label for slug, label, _ in TOPICS}
-    topic_links = "".join(f'<a href="{esc(CANONICAL_BASE)}topics/{slug}/">{esc(topic_labels[slug])}</a>'
-                          for slug in article_topics(article))
     related_box = related_html(issues or [issue], issue, index)
     neighbours = []
     for other in (index - 1, index + 1):
@@ -941,7 +946,7 @@ def render_story(issue, index, issues=None):
 <div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
 <header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header>
 <div class="editionbar"><span>{esc(date)}</span><span>OPEN ACCESS STORY</span></div><nav><a href="{esc(edition_url)}">Full edition</a><a href="{esc(CANONICAL_BASE)}topics/">Topics</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
-<main class="single-story"><p class="story-breadcrumb"><a href="{esc(edition_url)}">← {esc(date)} edition</a></p>{article_html(article, date, index, prefix, heading_level=1)}<div class="story-topics">{topic_links}</div>{related_box}<div class="story-neighbours">{''.join(neighbours)}</div></main>
+<main class="single-story"><p class="story-breadcrumb"><a href="{esc(edition_url)}">← {esc(date)} edition</a></p>{article_html(article, date, index, prefix, heading_level=1)}{related_box}<div class="story-neighbours">{''.join(neighbours)}</div></main>
 <footer><strong>THE DARKSTAR</strong><span>AI-assisted reporting on research preprints; consult the original paper for the full evidence.</span><a href="{esc(edition_url)}">Full edition ↑</a></footer></body></html>'''
 
 
@@ -995,7 +1000,7 @@ def article_html(article, issue_date, index, prefix="", heading_level=2):
                   '</figcaption></figure>')
         paragraphs.insert(min(2, len(paragraphs)), figure)
     return (f'<article class="story" id="story-{index}"><div class="eyebrow">{kind_label}</div>'
-            f'<h{heading_level}>{esc(article["title"])}</h{heading_level}><p class="deck">{esc(article["deck"])}</p>'
+            f'<h{heading_level}>{esc(article["title"])}</h{heading_level}>{topic_badges(article)}<p class="deck">{esc(article["deck"])}</p>'
             f'<div class="byline">THE DARKSTAR SCIENCE DESK · {esc(issue_date)}</div>'
             f'{background_box}<div class="prose">{"".join(paragraphs)}</div><div class="sourcebox"><strong>Original research</strong><br>'
             f'<a href="{esc(source["url"])}" target="_blank" rel="noopener noreferrer">{esc(source["title"])} ↗</a>'
@@ -1018,7 +1023,10 @@ def render_issue(issue, previous, prefix=""):
             label = "ADVANCED · research briefing"
         elif a.get("audience") == "foundations":
             label = "FOUNDATIONS · explainer"
-        return f'<a class="teaser" href="{prefix}{story_path(issue, index)}"><span class="eyebrow">{label}</span><h3>{esc(a["title"])}</h3><p>{esc(a["deck"])}</p><span class="readmore">Read story ↗</span></a>'
+        href = f'{prefix}{story_path(issue, index)}'
+        return (f'<div class="teaser"><span class="eyebrow">{label}</span>'
+                f'<h3><a href="{href}">{esc(a["title"])}</a></h3>{topic_badges(a)}'
+                f'<p>{esc(a["deck"])}</p><a class="readmore" href="{href}">Read story ↗</a></div>')
     article_markup = "".join(article_html(a, date, i, prefix) + related_html([issue] + previous, issue, i)
                              for i, a in enumerate(issue["articles"]))
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9df"><meta name="description" content="{esc(edition_description)}"><link rel="canonical" href="{esc(canonical_url)}"><meta property="og:type" content="website"><meta property="og:title" content="The Darkstar — {esc(date)}"><meta property="og:description" content="{esc(edition_description)}"><meta property="og:url" content="{esc(canonical_url)}"><meta property="og:image" content="{esc(cover_url)}"><meta name="twitter:card" content="summary_large_image"><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{prefix}feed.xml"><title>The Darkstar — {esc(date)}</title><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{prefix}style.css"><script src="{prefix}theme.js" defer></script></head><body>
@@ -1026,7 +1034,7 @@ def render_issue(issue, previous, prefix=""):
 <header class="masthead" id="today"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header>
 <div class="editionbar"><span>VOL. {esc(date[:4])} · NO. {esc(date[5:])}</span><span>{esc(dt.date.fromisoformat(date).strftime('%A, %B %d, %Y'))}</span><span>OPEN ACCESS EDITION</span></div>{nav}
 <main><section class="front" aria-label="Front page"><div class="sectionlabel"><span>Today’s front page</span><span>RESEARCH, NOT RUMOUR</span></div>
-<div class="leadgrid"><div class="leadcopy"><div class="eyebrow">BLACK HOLES &amp; NEUTRON STARS / THE LEAD</div><h1><a href="{prefix}{story_path(issue, 0)}">{esc(lead["title"])}</a></h1><p class="leaddeck">{esc(lead["deck"])}</p><a class="continue" href="{prefix}{story_path(issue, 0)}">Continue reading <span>→</span></a></div><figure class="cover"><img src="{prefix}assets/{esc(issue.get('cover_name', date + '-cover.png'))}" alt="{esc(issue.get('cover_alt', 'Conceptual illustration inspired by the lead research paper'))}"><figcaption>{esc(issue.get('cover_caption', 'Conceptual illustration of the lead research, not a specific observation.'))} <a href="{esc(lead["source"]["url"])}">Original paper ↗</a></figcaption></figure></div>
+<div class="leadgrid"><div class="leadcopy"><div class="eyebrow">BLACK HOLES &amp; NEUTRON STARS / THE LEAD</div><h1><a href="{prefix}{story_path(issue, 0)}">{esc(lead["title"])}</a></h1>{topic_badges(lead)}<p class="leaddeck">{esc(lead["deck"])}</p><a class="continue" href="{prefix}{story_path(issue, 0)}">Continue reading <span>→</span></a></div><figure class="cover"><img src="{prefix}assets/{esc(issue.get('cover_name', date + '-cover.png'))}" alt="{esc(issue.get('cover_alt', 'Conceptual illustration inspired by the lead research paper'))}"><figcaption>{esc(issue.get('cover_caption', 'Conceptual illustration of the lead research, not a specific observation.'))} <a href="{esc(lead["source"]["url"])}">Original paper ↗</a></figcaption></figure></div>
 <div class="teasers" id="stories">{''.join(teaser(a, i) for i, a in enumerate(issue['articles']) if i)}</div></section>
 <div class="rule-title"><span>Inside this edition</span><span>ORIGINAL RESEARCH, MADE READABLE</span></div>
 <div class="article-layout"><div class="article-main">{article_markup}</div><aside><div class="aside-box"><div class="eyebrow">EDITOR’S NOTE</div><h3>A note on evidence</h3><p>These reports interpret newly posted research preprints. They are not a substitute for the papers, and preprints may change after review.</p></div><div class="aside-box"><div class="eyebrow">IN THIS ISSUE</div><ol>{''.join(f'<li><a href="{prefix}{story_path(issue, i)}">{esc(a["title"])}</a></li>' for i, a in enumerate(issue['articles']))}</ol></div></aside></div>
@@ -1054,7 +1062,7 @@ def render_topic_page(issues, slug=None):
             if slug is None or slug in article_topics(article):
                 entries.append(f'<li><time datetime="{esc(issue["date"])}">{esc(issue["date"])}</time>'
                                f'<a href="{esc(story_url(issue, index))}">{esc(article["title"])}</a>'
-                               f'<p>{esc(article["deck"])}</p></li>')
+                               f'{topic_badges(article)}<p>{esc(article["deck"])}</p></li>')
     description = f"Browse {title.lower()} reporting from The Darkstar's compact-object research archive."
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(url)}"><title>{esc(title)} — The Darkstar</title><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{esc(CANONICAL_BASE)}style.css"><script src="{esc(CANONICAL_BASE)}theme.js" defer></script></head><body>
 <div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
