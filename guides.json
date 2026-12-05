@@ -1,0 +1,103 @@
+{
+  "black-holes": {
+    "title": "Black holes",
+    "dek": "From Michell's dark stars to the evidence for collapsed objects with event horizons.",
+    "updated": "2026-12-05",
+    "intro": [
+      "A black hole is a region of spacetime bounded by an event horizon: a boundary beyond which signals cannot reach a distant observer. It is not a dark solid ball. Matter falling toward it can heat up and radiate intensely outside the horizon; the hole itself is inferred from gravity, surrounding matter and, in some cases, gravitational waves.",
+      "The Darkstar takes its name from an older idea. In a paper read in 1783 and published in 1784, John Michell considered stars so massive that, in the Newtonian picture he used, their light could not reach us. His 'dark stars' were an imaginative precursor, not the modern general-relativistic black hole. The distinction is part of the story, not a claim that Michell had already found event horizons."
+    ],
+    "timeline": [
+      {"date": "1783–84 · precursor", "text": "John Michell reasoned about invisible massive stars and suggested looking for their gravitational effect on visible companions. He presented the idea in 1783; the paper appeared in 1784.", "source": "Michell's original paper", "url": "https://doi.org/10.1098/rstl.1784.0008"},
+      {"date": "1916 · relativistic theory", "text": "Karl Schwarzschild found a solution to Einstein's newly formulated gravitational equations for a non-rotating spherical mass. Its later interpretation supplied a precise horizon geometry; the paper itself was not an observation of a black hole.", "source": "Schwarzschild's paper (archive record)", "url": "https://scixplorer.org/abs/1916AbhKP1916..189S/abstract"},
+      {"date": "1939 · stellar collapse", "text": "J. Robert Oppenheimer and Hartland Snyder modeled continued gravitational collapse, showing how a sufficiently massive star could become cut off from distant observers in general relativity.", "source": "Oppenheimer and Snyder's paper", "url": "https://journals.aps.org/pr/abstract/10.1103/PhysRev.56.455"},
+      {"date": "1971–72 · candidate", "text": "Radio and optical observations associated the X-ray source Cygnus X-1 with a binary star. Charles Bolton's measurements helped establish that its unseen companion was a strong black-hole candidate; an X-ray source alone was not a picture of a horizon.", "source": "Bolton's identification paper", "url": "https://www.nature.com/articles/235271b0"},
+      {"date": "2019 · horizon-scale evidence", "text": "The Event Horizon Telescope collaboration reconstructed a bright ring around a central dark region in M87, consistent with the predicted shadow of a supermassive black hole. It imaged radiation near the object, not light from inside the horizon.", "source": "Event Horizon Telescope results", "url": "https://doi.org/10.3847/2041-8213/ab0ec7"}
+    ],
+    "sections": [
+      {"title": "What the observations test", "paragraphs": ["Orbital motions measure the gravity of an unseen mass; hot gas produces X-rays and radio emission; merging compact objects leave a gravitational-wave signal. These are complementary tests, not interchangeable photographs. A bright ring or jet belongs to matter outside the horizon, and its interpretation depends on a physical model."]},
+      {"title": "Where the history continues", "paragraphs": ["Researchers still test how accurately the spacetime around candidate black holes follows general relativity, how gas and magnetic fields behave near a horizon, and how black holes grow. Michell's name is a reminder that the path from an appealing idea to a measured object took centuries and several distinct kinds of evidence."]}
+    ],
+    "related": ["neutron-stars", "white-dwarfs"]
+  },
+  "neutron-stars": {
+    "title": "Neutron stars",
+    "dek": "The compact remnants predicted after some stellar explosions—and later revealed by pulsars and other signals.",
+    "updated": "2026-12-05",
+    "intro": [
+      "A neutron star is the extraordinarily dense remnant left when the core of some massive stars collapses. It is held up by the physics of compressed nuclear matter rather than the electron pressure that supports a white dwarf. Its crust, magnetic field and interior can affect signals we measure, but the exact behavior of matter deep inside remains uncertain.",
+      "Neutron stars were proposed before one was identified. Their history therefore runs from a supernova hypothesis through calculations of stable cores to observations of objects that pulse, accrete or merge. A pulsar or magnetar is a way a neutron star can reveal itself, not a separate kind of stellar remnant."
+    ],
+    "timeline": [
+      {"date": "1934 · proposal", "text": "Walter Baade and Fritz Zwicky suggested that a supernova could mark a transition from an ordinary star to a neutron star. This was an interpretation of stellar explosions, not a detection of a neutron star.", "source": "Baade and Zwicky's paper", "url": "https://doi.org/10.1073/pnas.20.5.254"},
+      {"date": "1939 · structural theory", "text": "J. Robert Oppenheimer and George Volkoff calculated models of massive neutron cores in general relativity, asking how much mass such matter could support. Their simplified matter model did not settle the modern equation of state.", "source": "Oppenheimer and Volkoff's paper", "url": "https://journals.aps.org/pr/abstract/10.1103/PhysRev.55.374"},
+      {"date": "1967–68 · observational breakthrough", "text": "Jocelyn Bell Burnell noticed highly regular radio pulses in Cambridge survey data. The 1968 discovery paper by Antony Hewish, Bell and colleagues reported the new sources; their interpretation as rotating neutron stars developed next.", "source": "Pulsar discovery paper", "url": "https://www.nature.com/articles/217709a0"},
+      {"date": "2017 · a merger observed", "text": "The LIGO and Virgo collaborations detected gravitational waves from a binary neutron-star inspiral. Follow-up light from the same event connected compact-object dynamics to an observable explosion, rather than relying on pulse timing alone.", "source": "GW170817 discovery paper", "url": "https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.119.161101"}
+    ],
+    "sections": [
+      {"title": "How we study them", "paragraphs": ["A radio pulsar can act as a clock; X-ray emission can reveal hot matter at a surface or in a surrounding flow; a merger changes the gravitational-wave signal. Each probe samples different physics. Mass and radius measurements can constrain the equation of state, but no single measurement yet tells us exactly what the deepest interior contains."]},
+      {"title": "A family of observable behaviors", "paragraphs": ["Some neutron stars appear as pulsars because a rotating beam crosses Earth. Some magnetars show activity linked to exceptionally strong magnetic fields. Others are easiest to find through the gas they draw from a companion. The names describe observed behaviors and physical conditions, so the categories can overlap."]}
+    ],
+    "related": ["pulsars", "magnetars", "white-dwarfs", "black-holes"]
+  },
+  "pulsars": {
+    "title": "Pulsars",
+    "dek": "How a surprising radio rhythm became evidence for rotating neutron stars.",
+    "updated": "2026-12-05",
+    "intro": [
+      "A pulsar is usually a rotating neutron star whose emission beam sweeps across our line of sight. The received pulses can be extraordinarily regular, but they are not the star turning on and off everywhere at once. Pulse timing gives astronomers a way to study rotation, orbital motion, plasma between the star and Earth, and, in some systems, gravity.",
+      "The discovery belongs to the observers who found and checked an unexpected signal, while the rotating-neutron-star explanation was a separate theoretical step. Keeping those roles distinct avoids turning a collaborative history into a single eureka moment."
+    ],
+    "timeline": [
+      {"date": "1967 · signal noticed", "text": "Jocelyn Bell Burnell, working with Antony Hewish's Cambridge radio survey, identified unusual repeated signals in the chart recordings and persisted in checking them. The discovery was observational before the source's physical nature was clear.", "source": "NASA discovery account", "url": "https://science.nasa.gov/mission/hubble/science/science-behind-the-discoveries/hubble-pulsars/"},
+      {"date": "1968 · discovery published", "text": "Antony Hewish, S. Jocelyn Bell, John Pilkington, Paul Scott and Robin Collins reported a rapidly pulsating radio source. The paper considered possible compact-star explanations rather than claiming that a neutron star had been directly seen.", "source": "Original discovery paper", "url": "https://www.nature.com/articles/217709a0"},
+      {"date": "1968 · physical interpretation", "text": "Thomas Gold argued that a rotating neutron star could account for the stable pulse frequency. A model of the source followed the detection; it did not replace the observational credit.", "source": "Gold's interpretation paper", "url": "https://www.nature.com/articles/218731a0"},
+      {"date": "1968–69 · further tests", "text": "Additional pulsars and observations of slowing rotation strengthened the rotating-star interpretation. The story developed through repeated measurements, not one signal alone.", "source": "Gold's follow-up paper", "url": "https://www.nature.com/articles/221025a0"}
+    ],
+    "sections": [
+      {"title": "What a pulse can reveal", "paragraphs": ["Arrival times can be compared over years. A changing rate may reveal the star losing rotational energy; a sudden change can expose internal dynamics; a repeated delay can disclose an orbiting companion. Those deductions require models of the emission and careful correction for Earth's motion and the intervening gas."]},
+      {"title": "Not every neutron star is a radio pulsar", "paragraphs": ["The beam must cross Earth, and the star must be active in the observing band. Selection effects therefore matter when astronomers estimate pulsar populations. Magnetars and accreting neutron stars may pulse too, but their activity can be powered or shaped differently."]}
+    ],
+    "related": ["neutron-stars", "magnetars"]
+  },
+  "magnetars": {
+    "title": "Magnetars",
+    "dek": "The route from unexplained high-energy flares to strongly magnetized neutron stars.",
+    "updated": "2026-12-05",
+    "intro": [
+      "A magnetar is a neutron star with an exceptionally strong magnetic field whose evolution can power conspicuous X-ray or gamma-ray activity. It may also rotate and pulse. The name describes a physical interpretation, not a claim that every short burst in the sky comes from one.",
+      "Short, repeating high-energy flashes were recorded before their source was understood. A theory of magnetic energy and later timing measurements made the connection persuasive. The history is an example of observations and theory advancing together, with earlier events reinterpreted in light of later evidence."
+    ],
+    "timeline": [
+      {"date": "1979 · an unexplained flare", "text": "Spacecraft recorded a powerful flash from the direction of the Large Magellanic Cloud. It was not labeled a magnetar detection at the time; the connection was made retrospectively as a class of repeating sources was studied.", "source": "NASA review of flare history", "url": "https://assets.science.nasa.gov/content/dam/science/astro/programs/physics-of-the-cosmos/documents/gtnsag/GTN_SAG_Report_v2.pdf"},
+      {"date": "1992 · magnetic-star model", "text": "Robert Duncan and Christopher Thompson proposed that an unusually strong magnetic field could be generated in a newly formed neutron star and supply energy for high-energy transients. The proposed mechanisms were theoretical predictions.", "source": "Duncan and Thompson's paper", "url": "https://doi.org/10.1086/186413"},
+      {"date": "1994 · source localization", "text": "X-ray observations helped associate the repeating gamma-ray source SGR 1806−20 with a persistent counterpart, allowing more detailed follow-up. Localization was an important step but not yet a direct field measurement.", "source": "X-ray identification paper", "url": "https://www.nature.com/articles/368127a0"},
+      {"date": "1998 · field evidence", "text": "Chryssa Kouveliotou and collaborators measured pulsations and their slowing in SGR 1806−20. The inferred very strong magnetic field supplied evidence for the magnetar interpretation, although the field strength is model-dependent.", "source": "Kouveliotou and colleagues' paper", "url": "https://www.nature.com/articles/30410"}
+    ],
+    "sections": [
+      {"title": "Why the field matters", "paragraphs": ["A changing magnetic field can stress a neutron star's crust and magnetosphere, providing a reservoir for bursts. Measurements usually infer the field from rotation and its slowdown under an assumed braking model; they do not place a magnetometer at the star. Different sources can show bursts, persistent emission or radio pulses."]},
+      {"title": "Open questions", "paragraphs": ["Researchers test how magnetar fields form, how the crust and exterior magnetic field interact, and which signals require magnetar-like activity rather than another engine. A newly proposed flare association needs localization and repeated evidence before it becomes a secure population claim."]}
+    ],
+    "related": ["neutron-stars", "pulsars"]
+  },
+  "white-dwarfs": {
+    "title": "White dwarfs",
+    "dek": "The compact stellar remnants that linked an invisible companion to quantum pressure and a mass limit.",
+    "updated": "2026-12-05",
+    "intro": [
+      "A white dwarf is the compact remnant of a star that has shed its outer layers. It has no sustained core fusion like an ordinary star. The pressure of electrons packed into quantum states supports it against further collapse; it cools over time. That differs from the support and possible fates of neutron stars and black holes.",
+      "Sirius B offers a particularly clear historical trail: first an unseen companion inferred from a visible star's motion, then a point of light found beside Sirius, then a physical explanation for why such a small object could remain a star-sized mass. The observation and the theory were separated by decades."
+    ],
+    "timeline": [
+      {"date": "1844 · companion inferred", "text": "Friedrich Bessel used irregularities in Sirius's apparent motion to infer an unseen companion. He had not photographed or directly observed a white dwarf, nor established what sort of object the companion was.", "source": "American Museum of Natural History history", "url": "https://www.amnh.org/learn-teach/curriculum-collections/cosmic-horizons-book/friedrich-bessel-sirius-b"},
+      {"date": "1862 · Sirius B seen", "text": "Alvan Clark observed the faint companion while testing a telescope. Its later classification as a white dwarf required more measurements; a visible point next to Sirius was not yet a theory of dense matter.", "source": "NASA observation history", "url": "https://science.nasa.gov/image-article/apod-2000-october-06-x-rays-from-sirius-b/"},
+      {"date": "1926 · quantum support", "text": "Ralph Fowler applied the new quantum statistics to dense matter, explaining how electron degeneracy could support a white dwarf even after ordinary thermal pressure was inadequate.", "source": "Fowler's original paper", "url": "https://doi.org/10.1093/mnras/87.2.114"},
+      {"date": "1931 · mass limit", "text": "Subrahmanyan Chandrasekhar showed that a model of relativistic electron-degenerate matter has an upper mass for a stable white dwarf. The limit was a theoretical result; its exact value depends on composition and model assumptions.", "source": "Chandrasekhar's original paper", "url": "https://doi.org/10.1086/143324"}
+    ],
+    "sections": [
+      {"title": "What we measure now", "paragraphs": ["Spectra, orbital motion and gravitational redshift can constrain a white dwarf's temperature, mass and radius. Cooling histories help astronomers study stellar populations. In binary systems, transferred matter can drive outbursts; these are not the same process as the collapse of an isolated stellar core."]},
+      {"title": "Why they belong in this guide", "paragraphs": ["White dwarfs are the less extreme branch of the compact-remnant family. Comparing the physical source of pressure in white dwarfs and neutron stars makes both easier to understand, while Chandrasekhar's limit helps explain why some stellar cores cannot remain white dwarfs."]}
+    ],
+    "related": ["neutron-stars", "black-holes"]
+  }
+}

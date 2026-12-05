@@ -26,6 +26,7 @@ from latex2mathml.converter import convert as latex_to_mathml
 ROOT = Path(__file__).resolve().parent
 ISSUES = ROOT / "issues"
 SITE = ROOT / "site"
+GUIDES = json.loads((ROOT / "guides.json").read_text(encoding="utf-8"))
 CANONICAL_BASE = "https://kenost.github.io/the-darkstar/"
 FEED_URL = CANONICAL_BASE + "feed.xml"
 FOLLOW_URL = "https://follow.it/feeds?enter-website=" + CANONICAL_BASE
@@ -850,6 +851,18 @@ def article_topics(article):
     return tuple(slug for slug, _, pattern in TOPICS if re.search(pattern, evidence, re.I))
 
 
+def article_guides(article):
+    """Link only foundations stories with explicit object names in the paper title."""
+    if article.get("kind") != "accessible":
+        return ()
+    title = article["source"]["title"]
+    patterns = (("magnetars", r"\bmagnetars?\b"), ("pulsars", r"\bpulsars?\b"),
+                ("white-dwarfs", r"\bwhite[ -]dwarfs?\b"),
+                ("neutron-stars", r"\bneutron[ -]stars?\b"),
+                ("black-holes", r"\bblack[ -]holes?\b"))
+    return tuple(slug for slug, pattern in patterns if re.search(pattern, title, re.I))[:2]
+
+
 def related_stories(issues, issue, index, limit=3):
     """Rank older articles by shared topic and distinctive title words."""
     article = issue["articles"][index]
@@ -926,7 +939,7 @@ def render_story(issue, index, issues=None):
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9df">{story_head(issue, index)}<link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><title>{esc(article["title"])} — The Darkstar</title><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{prefix}style.css"><script src="{prefix}theme.js" defer></script></head><body>
 <div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
 <header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header>
-<div class="editionbar"><span>{esc(date)}</span><span>OPEN ACCESS STORY</span></div><nav><a href="{esc(edition_url)}">Full edition</a><a href="{esc(CANONICAL_BASE)}topics/">Topics</a><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
+<div class="editionbar"><span>{esc(date)}</span><span>OPEN ACCESS STORY</span></div><nav><a href="{esc(edition_url)}">Full edition</a><a href="{esc(CANONICAL_BASE)}topics/">Topics</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
 <main class="single-story"><p class="story-breadcrumb"><a href="{esc(edition_url)}">← {esc(date)} edition</a></p>{article_html(article, date, index, prefix, heading_level=1)}<div class="story-topics">{topic_links}</div>{related_box}<div class="story-neighbours">{''.join(neighbours)}</div></main>
 <footer><strong>THE DARKSTAR</strong><span>AI-assisted reporting on research preprints; consult the original paper for the full evidence.</span><a href="{esc(edition_url)}">Full edition ↑</a></footer></body></html>'''
 
@@ -953,6 +966,11 @@ def article_html(article, issue_date, index, prefix="", heading_level=2):
                       f'<figcaption>{esc(equation["explanation"])}</figcaption></figure>')
             paragraphs.insert(equation["after_paragraph"] + 1, figure)
     source = article["source"]
+    background_links = "".join(f'<a href="{esc(CANONICAL_BASE)}guides/{slug}/">'
+                               f'Background: {esc(GUIDES[slug]["title"])} →</a>'
+                               for slug in article_guides(article))
+    background_box = (f'<div class="guide-links"><strong>New to this subject?</strong>{background_links}</div>'
+                      if background_links else "")
     supporting = article.get("supporting_sources") or []
     earlier_sources = "".join(
         f'<li><a href="{esc(p["url"])}" target="_blank" rel="noopener noreferrer">'
@@ -978,7 +996,7 @@ def article_html(article, issue_date, index, prefix="", heading_level=2):
     return (f'<article class="story" id="story-{index}"><div class="eyebrow">{kind_label}</div>'
             f'<h{heading_level}>{esc(article["title"])}</h{heading_level}><p class="deck">{esc(article["deck"])}</p>'
             f'<div class="byline">THE DARKSTAR SCIENCE DESK · {esc(issue_date)}</div>'
-            f'<div class="prose">{"".join(paragraphs)}</div><div class="sourcebox"><strong>Original research</strong><br>'
+            f'{background_box}<div class="prose">{"".join(paragraphs)}</div><div class="sourcebox"><strong>Original research</strong><br>'
             f'<a href="{esc(source["url"])}" target="_blank" rel="noopener noreferrer">{esc(source["title"])} ↗</a>'
             f'<br><span>{esc(", ".join(source["authors"][:5]))}{" et al." if len(source["authors"]) > 5 else ""} · arXiv preprint · {esc(source["published"])}</span>'
             f'{earlier_box}{profile_box}</div></article>')
@@ -992,7 +1010,7 @@ def render_issue(issue, previous, prefix=""):
     cover_url = CANONICAL_BASE + "assets/" + issue.get("cover_name", date + "-cover.png")
     archive = [(date, issue)] + [(x["date"], x) for x in previous]
     archive_links = "".join(f'<li><a href="{prefix}issues/{esc(d)}/">{esc(d)} <span>{esc(x["articles"][0]["title"])}</span></a></li>' for d, x in archive[:30])
-    nav = f'<nav><a href="#today">Today’s edition</a><a href="#stories">Stories</a><a href="{prefix}topics/">Topics</a><a href="#archive">Archive</a><a href="#follow">Follow</a><a href="#about">About</a></nav>'
+    nav = f'<nav><a href="#today">Today’s edition</a><a href="#stories">Stories</a><a href="{prefix}topics/">Topics</a><a href="{prefix}guides/">Guides</a><a href="#archive">Archive</a><a href="#follow">Follow</a><a href="#about">About</a></nav>'
     def teaser(a, index):
         label = {"accessible": "The explainer", "analysis": "Deep field", "people": "Research people"}[a["kind"]]
         if a.get("audience") == "advanced":
@@ -1038,8 +1056,54 @@ def render_topic_page(issues, slug=None):
                                f'<p>{esc(article["deck"])}</p></li>')
     description = f"Browse {title.lower()} reporting from The Darkstar's compact-object research archive."
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(url)}"><title>{esc(title)} — The Darkstar</title><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{esc(CANONICAL_BASE)}style.css"><script src="{esc(CANONICAL_BASE)}theme.js" defer></script></head><body>
-<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
+<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
 <main class="topic-page"><div class="eyebrow">THE OBSERVATORY ARCHIVE</div><h1>{esc(title)}</h1><p>Explore the research questions behind our reports. Topic labels follow explicit terms in article and paper titles; a story may appear under more than one topic.</p>{cards}<ol class="topic-list">{''.join(entries)}</ol></main><footer><strong>THE DARKSTAR</strong><span>AI-assisted reporting on research preprints; consult the original paper for the full evidence.</span><a href="{esc(CANONICAL_BASE)}">Latest issue ↑</a></footer></body></html>'''
+
+
+def guide_shell(title, description, url, body, updated=None):
+    structured = {"@context": "https://schema.org", "@type": "WebPage", "name": title,
+                  "description": description, "url": url, "publisher": {"@type": "Organization", "name": "The Darkstar"}}
+    if updated:
+        structured["dateModified"] = updated
+    json_ld = json.dumps(structured, ensure_ascii=False).replace("<", "\\u003c")
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(url)}"><meta property="og:type" content="website"><meta property="og:title" content="{esc(title)} — The Darkstar"><meta property="og:description" content="{esc(description)}"><meta property="og:url" content="{esc(url)}"><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><title>{esc(title)} — The Darkstar</title><script type="application/ld+json">{json_ld}</script><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{esc(CANONICAL_BASE)}style.css"><script src="{esc(CANONICAL_BASE)}theme.js" defer></script></head><body>
+<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>{body}
+<footer><strong>THE DARKSTAR</strong><span>Research history and primary papers; distinguish prediction from observation.</span><a href="{esc(CANONICAL_BASE)}">Latest issue ↑</a></footer></body></html>'''
+
+
+def render_guides_index():
+    cards = "".join(f'<a href="{esc(CANONICAL_BASE)}guides/{slug}/"><strong>{esc(guide["title"])}</strong>'
+                    f'<span>{esc(guide["dek"])}</span><b>Read guide →</b></a>' for slug, guide in GUIDES.items())
+    body = (f'<main class="guide-index"><div class="eyebrow">COMPACT OBJECTS · FIELD GUIDE</div><h1>From a prediction to an observation</h1>'
+            '<p>Five introductions to compact objects and the people who made them knowable. '
+            'Each guide separates an early idea, physical theory and observational evidence, with links to landmark papers. '
+            'These reference pages are edited deliberately, not regenerated with daily editions.</p>'
+            f'<div class="guide-cards">{cards}</div></main>')
+    return guide_shell("Compact objects: a field guide", "Introductory guides to black holes, neutron stars, pulsars, magnetars and white dwarfs.",
+                       CANONICAL_BASE + "guides/", body, max(g["updated"] for g in GUIDES.values()))
+
+
+def render_guide(slug):
+    if slug not in GUIDES:
+        raise ValueError(f"Unknown guide: {slug}")
+    guide = GUIDES[slug]
+    intro = "".join(f'<p>{esc(paragraph)}</p>' for paragraph in guide["intro"])
+    timeline = "".join(f'<li><div class="guide-date">{esc(item["date"])}</div><p>{esc(item["text"])}</p>'
+                       f'<a href="{esc(item["url"])}" target="_blank" rel="noopener noreferrer">{esc(item["source"])} ↗</a></li>'
+                       for item in guide["timeline"])
+    sections = "".join(f'<section><h2>{esc(section["title"])}</h2>' +
+                       "".join(f'<p>{esc(paragraph)}</p>' for paragraph in section["paragraphs"]) + '</section>'
+                       for section in guide["sections"])
+    related = "".join(f'<a href="{esc(CANONICAL_BASE)}guides/{other}/">{esc(GUIDES[other]["title"])} →</a>'
+                      for other in guide["related"])
+    body = (f'<main class="guide-page"><p class="story-breadcrumb"><a href="{esc(CANONICAL_BASE)}guides/">← All guides</a></p>'
+            f'<div class="eyebrow">COMPACT OBJECTS · FIELD GUIDE</div><h1>{esc(guide["title"])}</h1>'
+            f'<p class="guide-dek">{esc(guide["dek"])}</p><p class="guide-updated">Source-checked (AI-assisted) {esc(guide["updated"])}</p>'
+            f'<div class="guide-intro">{intro}</div><section class="guide-timeline"><h2>How the evidence developed</h2>'
+            f'<p>Ideas, models and detections are different milestones. Follow the original papers and historical records below.</p>'
+            f'<ol>{timeline}</ol></section><div class="guide-sections">{sections}</div>'
+            f'<section class="guide-related"><h2>Related guides</h2>{related}</section></main>')
+    return guide_shell(guide["title"], guide["dek"], CANONICAL_BASE + f"guides/{slug}/", body, guide["updated"])
 
 
 def write_feed(issues):
@@ -1089,6 +1153,9 @@ def write_sitemap(issues):
         add(CANONICAL_BASE + "topics/", issues[0].get("generated_at", issues[0]["date"]))
         for slug, _, _ in TOPICS:
             add(CANONICAL_BASE + f"topics/{slug}/", issues[0].get("generated_at", issues[0]["date"]))
+    add(CANONICAL_BASE + "guides/", max(g["updated"] for g in GUIDES.values()))
+    for slug, guide in GUIDES.items():
+        add(CANONICAL_BASE + f"guides/{slug}/", guide["updated"])
     for issue in issues:
         modified = issue.get("generated_at", issue["date"])
         add(f'{CANONICAL_BASE}issues/{issue["date"]}/', modified)
@@ -1122,6 +1189,13 @@ def rebuild_site(issues):
         directory = topics / slug
         directory.mkdir(exist_ok=True)
         (directory / "index.html").write_text(render_topic_page(issues, slug))
+    guides = SITE / "guides"
+    guides.mkdir(exist_ok=True)
+    (guides / "index.html").write_text(render_guides_index())
+    for slug in GUIDES:
+        directory = guides / slug
+        directory.mkdir(exist_ok=True)
+        (directory / "index.html").write_text(render_guide(slug))
     write_feed(issues)
     write_sitemap(issues)
     # Search Console and future AdSense proofs are public site files, not credentials.

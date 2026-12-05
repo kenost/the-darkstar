@@ -1,4 +1,5 @@
 import json
+import datetime as dt
 from pathlib import Path
 import sys
 import tempfile
@@ -44,13 +45,15 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertTrue((Path(directory) / publish.story_path(issue, 0) / "index.html").is_file())
                 sitemap = ET.parse(Path(directory) / "sitemap.xml")
                 urls = [x.text for x in sitemap.getroot().iter() if x.tag.endswith("loc")]
-                self.assertEqual(len(urls), 7)
+                self.assertEqual(len(urls), 13)
                 self.assertIn(publish.story_url(issue, 0), urls)
                 self.assertIn(publish.CANONICAL_BASE + "topics/black-holes/", urls)
+                self.assertIn(publish.CANONICAL_BASE + "guides/black-holes/", urls)
                 self.assertIn("sitemap.xml", (Path(directory) / "robots.txt").read_text())
                 self.assertIn(publish.story_url(issue, 0), (Path(directory) / "feed.xml").read_text())
                 self.assertTrue((Path(directory) / "topics" / "index.html").is_file())
                 self.assertTrue((Path(directory) / "topics" / "neutron-stars" / "index.html").is_file())
+                self.assertTrue((Path(directory) / "guides" / "black-holes" / "index.html").is_file())
                 self.assertIn("The first paragraph.", (Path(directory) / "index.html").read_text())
                 self.assertNotIn("#story-0", (Path(directory) / "index.html").read_text().split('class="leadgrid"')[1].split('</div>')[0])
 
@@ -75,6 +78,40 @@ class DiscoveryTests(unittest.TestCase):
         article["title"] = "An unusual signal"
         article["source"]["title"] = "A stellar observation"
         self.assertEqual(publish.article_topics(article), ())
+
+    def test_foundations_link_only_explicit_objects_in_source_title(self):
+        article = self.issue()["articles"][0]
+        article["kind"] = "accessible"
+        article["audience"] = "foundations"
+        article["source"]["title"] = "A magnetar's radio pulses"
+        self.assertEqual(publish.article_guides(article), ("magnetars",))
+        page = publish.article_html(article, "2026-12-03", 0)
+        self.assertIn('guides/magnetars/', page)
+        article["source"]["title"] = "A stellar observation"
+        self.assertEqual(publish.article_guides(article), ())
+        article["kind"] = "analysis"
+        article["source"]["title"] = "A black hole model"
+        self.assertEqual(publish.article_guides(article), ())
+
+    def test_guide_history_and_canonical_metadata(self):
+        page = publish.render_guide("black-holes")
+        self.assertIn("Michell", page)
+        self.assertIn("Oppenheimer", page)
+        self.assertIn("Event Horizon Telescope", page)
+        self.assertIn('href="https://doi.org/10.1098/rstl.1784.0008"', page)
+        self.assertIn(f'<link rel="canonical" href="{publish.CANONICAL_BASE}guides/black-holes/">', page)
+        for slug in publish.GUIDES:
+            guide = publish.render_guide(slug)
+            self.assertIn('How the evidence developed', guide)
+            self.assertGreaterEqual(guide.count('target="_blank"'), 4)
+
+    def test_curated_guide_data_has_valid_sources_and_relationships(self):
+        self.assertEqual(set(publish.GUIDES), {"black-holes", "neutron-stars", "pulsars", "magnetars", "white-dwarfs"})
+        for slug, guide in publish.GUIDES.items():
+            dt.date.fromisoformat(guide["updated"])
+            self.assertGreaterEqual(len(guide["timeline"]), 4, slug)
+            self.assertTrue(all(item["url"].startswith("https://") for item in guide["timeline"]))
+            self.assertTrue(all(other in publish.GUIDES and other != slug for other in guide["related"]))
 
 
 if __name__ == "__main__":
