@@ -852,11 +852,12 @@ def article_topics(article):
 
 
 def article_guides(article):
-    """Link only foundations stories with explicit object names in the paper title."""
+    """Link only foundations stories with explicit guide subjects in the paper title."""
     if article.get("kind") != "accessible":
         return ()
     title = article["source"]["title"]
-    patterns = (("magnetars", r"\bmagnetars?\b"), ("pulsars", r"\bpulsars?\b"),
+    patterns = (("gravitational-waves", r"\bgravitational[ -](?:waves?|radiation)\b"),
+                ("magnetars", r"\bmagnetars?\b"), ("pulsars", r"\bpulsars?\b"),
                 ("white-dwarfs", r"\bwhite[ -]dwarfs?\b"),
                 ("neutron-stars", r"\bneutron[ -]stars?\b"),
                 ("black-holes", r"\bblack[ -]holes?\b"))
@@ -1074,11 +1075,11 @@ def guide_shell(title, description, url, body, updated=None):
 def render_guides_index():
     cards = "".join(f'<a href="{esc(CANONICAL_BASE)}guides/{slug}/"><strong>{esc(guide["title"])}</strong>'
                     f'<span>{esc(guide["dek"])}</span><b>Read guide →</b></a>' for slug, guide in GUIDES.items())
-    body = (f'<main class="guide-index"><div class="eyebrow">COMPACT OBJECTS · FIELD GUIDE</div><h1>From a prediction to an observation</h1>'
-            '<p>Five introductions to compact objects and the people who made them knowable. '
+    body = (f'<main class="guide-index"><div class="eyebrow">COMPACT OBJECT RESEARCH · FIELD GUIDE</div><h1>From a prediction to an observation</h1>'
+            '<p>Six introductions to compact objects, the waves they produce, and the people who made them knowable. '
             'Each guide separates an early idea, physical theory and observational evidence, with links to landmark papers.</p>'
             f'<div class="guide-cards">{cards}</div></main>')
-    return guide_shell("Compact objects: a field guide", "Introductory guides to black holes, neutron stars, pulsars, magnetars and white dwarfs.",
+    return guide_shell("Compact objects: a field guide", "Introductory guides to black holes, neutron stars, pulsars, magnetars, white dwarfs and gravitational waves.",
                        CANONICAL_BASE + "guides/", body, max(g["updated"] for g in GUIDES.values()))
 
 
@@ -1123,7 +1124,7 @@ def render_guide(slug):
     related = "".join(f'<a href="{esc(CANONICAL_BASE)}guides/{other}/">{esc(GUIDES[other]["title"])} →</a>'
                       for other in guide["related"])
     body = (f'<main class="guide-page"><p class="story-breadcrumb"><a href="{esc(CANONICAL_BASE)}guides/">← All guides</a></p>'
-            f'<div class="eyebrow">COMPACT OBJECTS · FIELD GUIDE</div><h1>{esc(guide["title"])}</h1>'
+            f'<div class="eyebrow">COMPACT OBJECT RESEARCH · FIELD GUIDE</div><h1>{esc(guide["title"])}</h1>'
             f'<p class="guide-dek">{esc(guide["dek"])}</p><p class="guide-updated">Updated {esc(guide["updated"])}</p>'
             f'<div class="guide-intro">{intro}</div>{guide_figure(guide["diagram"])}'
             f'<div class="guide-physics">{physics}</div><section class="guide-timeline"><h2>How the evidence developed</h2>'

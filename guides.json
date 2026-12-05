@@ -61,7 +61,8 @@
     ],
     "related": [
       "neutron-stars",
-      "white-dwarfs"
+      "white-dwarfs",
+      "gravitational-waves"
     ],
     "physics": [
       {
@@ -180,7 +181,8 @@
       "pulsars",
       "magnetars",
       "white-dwarfs",
-      "black-holes"
+      "black-holes",
+      "gravitational-waves"
     ],
     "physics": [
       {
@@ -289,7 +291,8 @@
     ],
     "related": [
       "neutron-stars",
-      "magnetars"
+      "magnetars",
+      "gravitational-waves"
     ],
     "physics": [
       {
@@ -564,6 +567,157 @@
         {
           "label": "White-dwarf spectral evolution review",
           "url": "https://doi.org/10.1007/s10509-024-04307-5"
+        }
+      ]
+    }
+  },
+  "gravitational-waves": {
+    "title": "Gravitational waves",
+    "dek": "How ripples in spacetime went from a relativistic prediction to a new way of observing compact-object mergers.",
+    "updated": "2026-12-05",
+    "intro": [
+      "Gravitational waves are traveling disturbances in spacetime. Accelerating masses can generate them, but the strongest signals accessible to present detectors come from compact binaries: black holes or neutron stars circling closer together and merging. As a wave passes, distances in one direction change slightly relative to distances at right angles. The effect reaching Earth is tiny, so observing it requires measurements far more precise than the width of an atom.",
+      "Einstein’s general relativity supplied the prediction. Decades of work then connected that idea to measurable systems: the shrinking orbit of a binary pulsar provided indirect evidence, and laser interferometers eventually recorded a passing wave. Today those signals let astronomers measure masses and spins, test strong-field gravity, and—when a neutron-star merger also shines in light—study the matter and elements made in the collision."
+    ],
+    "timeline": [
+      {
+        "date": "1916–18 · theoretical prediction",
+        "text": "Albert Einstein developed the wave solution of general relativity and, in his 1918 paper, described how changing mass distributions can radiate gravitational energy. This was a mathematical prediction of a new signal from moving matter.",
+        "source": "Einstein’s 1918 paper (archive record)",
+        "url": "https://ui.adsabs.harvard.edu/abs/1918SPAW.......154E/abstract"
+      },
+      {
+        "date": "1960 · detector experiments",
+        "text": "Joseph Weber set out a method for using massive resonant bars to respond to passing gravitational waves. His experimental program spurred the search and the scrutiny of detector noise; convincing direct detection came later with interferometers.",
+        "source": "Weber’s detector paper",
+        "url": "https://doi.org/10.1103/PhysRev.117.306"
+      },
+      {
+        "date": "1974–75 · binary pulsar found",
+        "text": "Russell Hulse and Joseph Taylor discovered PSR B1913+16, a pulsar orbiting another compact object. Repeated pulse timing made its orbit measurable with unusual precision.",
+        "source": "Hulse and Taylor’s discovery paper",
+        "url": "https://doi.org/10.1086/181708"
+      },
+      {
+        "date": "1982 · orbital evidence",
+        "text": "Joseph Taylor and Joel Weisberg measured the binary’s changing orbit. The stars were drawing together at a rate consistent with orbital energy carried away by gravitational waves.",
+        "source": "Taylor and Weisberg’s orbital-decay analysis",
+        "url": "https://doi.org/10.1086/159690"
+      },
+      {
+        "date": "1992 · interferometer design",
+        "text": "Rainer Weiss, Ronald Drever, Kip Thorne and a wider team helped turn laser-interferometer concepts into the LIGO observatory plan. Long perpendicular arms would compare the travel times of laser light as a wave changed their relative lengths.",
+        "source": "LIGO observatory proposal",
+        "url": "https://doi.org/10.1126/science.256.5055.325"
+      },
+      {
+        "date": "2015–16 · direct detection",
+        "text": "On 14 September 2015, the two LIGO detectors recorded GW150914: a rising-frequency signal from merging black holes. The LIGO Scientific Collaboration and Virgo Collaboration published the result in 2016, opening direct gravitational-wave astronomy.",
+        "source": "GW150914 discovery paper",
+        "url": "https://doi.org/10.1103/PhysRevLett.116.061102"
+      },
+      {
+        "date": "2017 · waves and light",
+        "text": "LIGO and Virgo detected GW170817, a binary neutron-star inspiral. Telescopes then observed light from the same event, allowing the gravitational-wave measurement and the electromagnetic aftermath to be studied together.",
+        "source": "GW170817 discovery paper",
+        "url": "https://doi.org/10.1103/PhysRevLett.119.161101"
+      }
+    ],
+    "sections": [
+      {
+        "title": "What a wave tells us",
+        "paragraphs": [
+          "The waveform carries the orbital history of its source. Its frequency and strength rise during inspiral; the merger and the settling remnant add further information. Comparing the measured pattern with relativistic models constrains the masses and spins of the bodies and the distance to the source. Multiple detectors help locate the event on the sky, while telescopes can identify an accompanying flash when one exists."
+        ]
+      },
+      {
+        "title": "Questions the new window opens",
+        "paragraphs": [
+          "Black-hole mergers test gravity where it is strongest. Neutron-star signals probe how dense matter responds before contact, and their light can trace heavy-element production. Future detectors aim to hear weaker and more distant sources; interpreting them will still depend on calibration, noise analysis and accurate models of the sources."
+        ]
+      }
+    ],
+    "related": [
+      "black-holes",
+      "neutron-stars",
+      "pulsars"
+    ],
+    "physics": [
+      {
+        "title": "Why a compact binary makes a chirp",
+        "paragraphs": [
+          {
+            "text": "Two orbiting compact objects continually change their mass distribution. They lose orbital energy to gravitational radiation, move closer and orbit faster. The wave frequency and amplitude consequently climb toward merger, producing the characteristic chirp. The diagram follows that sequence schematically; real waveforms also depend on mass ratio, spin and the detector’s viewing angle.",
+            "sources": [
+              {
+                "label": "Einstein’s 1918 wave paper",
+                "url": "https://ui.adsabs.harvard.edu/abs/1918SPAW.......154E/abstract"
+              },
+              {
+                "label": "GW150914 discovery paper",
+                "url": "https://doi.org/10.1103/PhysRevLett.116.061102"
+              }
+            ]
+          },
+          {
+            "text": "The wave changes the relative spacing of freely falling points. Its strain is the fractional length change, h = ΔL/L. For the first LIGO detection, the inferred strain at Earth was of order 10⁻²¹: the instrument measured a differential change in its perpendicular arms, extracted from noisy data using calibrated detectors and waveform comparisons.",
+            "sources": [
+              {
+                "label": "GW150914 discovery paper",
+                "url": "https://doi.org/10.1103/PhysRevLett.116.061102"
+              },
+              {
+                "label": "LIGO observatory proposal",
+                "url": "https://doi.org/10.1126/science.256.5055.325"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Direct and indirect evidence",
+        "paragraphs": [
+          {
+            "text": "The binary pulsar revealed an orbit losing energy at the rate predicted for gravitational-wave emission, even though no passing wave from that system was recorded on Earth. LIGO’s 2015 signal was different evidence: a time-varying strain measured directly by two separated instruments. The progression from orbital decay to a detector signal is one of the central turns in the history.",
+            "sources": [
+              {
+                "label": "Taylor and Weisberg (1982)",
+                "url": "https://doi.org/10.1086/159690"
+              },
+              {
+                "label": "LIGO/Virgo GW150914 (2016)",
+                "url": "https://doi.org/10.1103/PhysRevLett.116.061102"
+              }
+            ]
+          },
+          {
+            "text": "A neutron-star merger can also produce light. For GW170817, gravitational-wave data constrained the inspiral while telescopes tracked the burst and its aftermath. These independent channels made the same event a test of compact-star physics and the origin of heavy elements.",
+            "sources": [
+              {
+                "label": "GW170817 gravitational-wave paper",
+                "url": "https://doi.org/10.1103/PhysRevLett.119.161101"
+              },
+              {
+                "label": "Multi-messenger observations",
+                "url": "https://doi.org/10.3847/2041-8213/aa91c9"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "diagram": {
+      "file": "gravitational-wave-chirp.svg",
+      "alt": "Schematic binary inspiral on the left and a rising-frequency gravitational-wave chirp on the right, ending at merger.",
+      "caption": "As two compact objects spiral closer, their orbital motion speeds up and the emitted wave rises in frequency and strength. Conceptual sequence and waveform, not a tracing of detector data.",
+      "sources": [
+        {
+          "label": "Einstein (1918)",
+          "url": "https://ui.adsabs.harvard.edu/abs/1918SPAW.......154E/abstract"
+        },
+        {
+          "label": "LIGO/Virgo GW150914 (2016)",
+          "url": "https://doi.org/10.1103/PhysRevLett.116.061102"
         }
       ]
     }
