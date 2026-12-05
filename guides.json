@@ -4,7 +4,7 @@
     "dek": "From Michell's dark stars to the evidence for collapsed objects with event horizons.",
     "updated": "2026-12-05",
     "intro": [
-      "A black hole is a region of spacetime bounded by an event horizon: a boundary beyond which signals cannot reach a distant observer. It is not a dark solid ball. Matter falling toward it can heat up and radiate intensely outside the horizon; the hole itself is inferred from gravity, surrounding matter and, in some cases, gravitational waves.",
+      "A black hole is a region of spacetime bounded by an event horizon: a boundary beyond which signals cannot reach a distant observer. Its surroundings can be spectacularly bright as infalling matter heats up and radiates outside the horizon. Astronomers study black holes through their gravity, the behavior of nearby matter and, in some cases, gravitational waves.",
       "The Darkstar takes its name from John Michell's 'dark stars.' In a paper read in 1783 and published in 1784, he imagined stars whose gravity was so strong that light, treated as particles in Newtonian physics, would fall back rather than escape. Such a star might reveal itself through its gravitational pull on a visible companion. Michell's picture belongs to an earlier theory of light and gravity; Einstein's relativity later gave black holes their modern description as regions bounded by event horizons."
     ],
     "timeline": [
@@ -128,7 +128,7 @@
     "updated": "2026-12-05",
     "intro": [
       "A neutron star is the extraordinarily dense remnant left when the core of some massive stars collapses. It is held up by the physics of compressed nuclear matter rather than the electron pressure that supports a white dwarf. Its crust, magnetic field and interior can affect signals we measure, but the exact behavior of matter deep inside remains uncertain.",
-      "Neutron stars were proposed before one was identified. Their history therefore runs from a supernova hypothesis through calculations of stable cores to observations of objects that pulse, accrete or merge. A pulsar or magnetar is a way a neutron star can reveal itself, not a separate kind of stellar remnant."
+      "The idea of a neutron star grew from attempts to explain supernovae, followed by calculations of how dense stellar cores could hold together. Astronomers later found neutron stars through pulses, accretion and mergers. Pulsars and magnetars reveal different behaviors within this family of compact remnants."
     ],
     "timeline": [
       {
@@ -238,7 +238,7 @@
     "dek": "How a surprising radio rhythm became evidence for rotating neutron stars.",
     "updated": "2026-12-05",
     "intro": [
-      "A pulsar is usually a rotating neutron star whose emission beam sweeps across our line of sight. The received pulses can be extraordinarily regular, but they are not the star turning on and off everywhere at once. Pulse timing gives astronomers a way to study rotation, orbital motion, plasma between the star and Earth, and, in some systems, gravity.",
+      "A pulsar is usually a rotating neutron star whose emission beam sweeps across our line of sight. Each sweep can produce a pulse, sometimes with extraordinary regularity. Timing those pulses gives astronomers a way to study the star's rotation, orbital motion, plasma between the star and Earth, and, in some systems, gravity.",
       "Jocelyn Bell Burnell's careful study of the survey recordings brought the unusual signals to light. The Cambridge team established their regularity and published the discovery; theorists then investigated what kind of compact object could produce such a rhythm."
     ],
     "timeline": [
@@ -456,7 +456,7 @@
     "dek": "The compact stellar remnants that linked an invisible companion to quantum pressure and a mass limit.",
     "updated": "2026-12-05",
     "intro": [
-      "A white dwarf is the compact remnant of a star that has shed its outer layers. It has no sustained core fusion like an ordinary star. The pressure of electrons packed into quantum states supports it against further collapse; it cools over time. That differs from the support and possible fates of neutron stars and black holes.",
+      "A white dwarf is the compact remnant of a star that has shed its outer layers. With sustained core fusion over, it gradually cools while pressure from electrons packed into quantum states supports it against further collapse. That quantum support gives white dwarfs a different structure and fate from neutron stars and black holes.",
       "Sirius B offers a particularly clear historical trail: first an unseen companion inferred from a visible star's motion, then a point of light found beside Sirius, then a physical explanation for why such a small object could remain a star-sized mass. The observation and the theory were separated by decades."
     ],
     "timeline": [
