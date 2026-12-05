@@ -115,6 +115,16 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertIn('topics/gravitational-waves/', dated)
                 self.assertIn('class="topic-badges"', story)
 
+    def test_badges_have_pill_styling_and_versioned_css_on_all_page_types(self):
+        css = (publish.ROOT / "public_assets" / "style.css").read_text()
+        self.assertIn('.topic-badges a', css)
+        self.assertIn('border-radius:999px', css)
+        self.assertIn('html[data-theme="dark"] .topic-badges a', css)
+        issue = self.issue()
+        for page in (publish.render_issue(issue, []), publish.render_story(issue, 0),
+                     publish.render_topic_page([issue]), publish.render_guides_index()):
+            self.assertIn(f'style.css?v={publish.STYLE_VERSION}', page)
+
     def test_foundations_link_only_explicit_objects_in_source_title(self):
         article = self.issue()["articles"][0]
         article["kind"] = "accessible"
