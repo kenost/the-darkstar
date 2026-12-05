@@ -1076,30 +1076,57 @@ def render_guides_index():
                     f'<span>{esc(guide["dek"])}</span><b>Read guide →</b></a>' for slug, guide in GUIDES.items())
     body = (f'<main class="guide-index"><div class="eyebrow">COMPACT OBJECTS · FIELD GUIDE</div><h1>From a prediction to an observation</h1>'
             '<p>Five introductions to compact objects and the people who made them knowable. '
-            'Each guide separates an early idea, physical theory and observational evidence, with links to landmark papers. '
-            'These reference pages are edited deliberately, not regenerated with daily editions.</p>'
+            'Each guide separates an early idea, physical theory and observational evidence, with links to landmark papers.</p>'
             f'<div class="guide-cards">{cards}</div></main>')
     return guide_shell("Compact objects: a field guide", "Introductory guides to black holes, neutron stars, pulsars, magnetars and white dwarfs.",
                        CANONICAL_BASE + "guides/", body, max(g["updated"] for g in GUIDES.values()))
+
+
+def guide_paragraph(paragraph):
+    if isinstance(paragraph, str):
+        return f'<p>{esc(paragraph)}</p>'
+    citations = "".join(f'<a href="{esc(source["url"])}" target="_blank" rel="noopener noreferrer">'
+                        f'{esc(source["label"])} ↗</a>' for source in paragraph.get("sources", []))
+    cited = f'<span class="guide-citations">Sources: {citations}</span>' if citations else ""
+    return f'<p>{esc(paragraph["text"])}{cited}</p>'
+
+
+def guide_figure(diagram):
+    name = diagram["file"]
+    if not re.fullmatch(r"[a-z0-9-]+\.svg", name):
+        raise ValueError(f"Invalid guide diagram name: {name}")
+    url = CANONICAL_BASE + "assets/guides/" + name
+    links = "".join(f'<a href="{esc(source["url"])}" target="_blank" rel="noopener noreferrer">'
+                    f'{esc(source["label"])} ↗</a>' for source in diagram.get("sources", []))
+    return (f'<figure class="guide-figure"><a class="guide-figure-open" href="{esc(url)}" '
+            f'target="_blank" rel="noopener noreferrer" aria-label="Open diagram at full size">'
+            f'<img loading="lazy" src="{esc(url)}" alt="{esc(diagram["alt"])}"></a>'
+            f'<figcaption>{esc(diagram["caption"])} <a class="guide-figure-full" href="{esc(url)}" '
+            f'target="_blank" rel="noopener noreferrer">Open diagram at full size ↗</a>'
+            f'<span class="guide-citations">Sources: {links}</span></figcaption></figure>')
 
 
 def render_guide(slug):
     if slug not in GUIDES:
         raise ValueError(f"Unknown guide: {slug}")
     guide = GUIDES[slug]
-    intro = "".join(f'<p>{esc(paragraph)}</p>' for paragraph in guide["intro"])
+    intro = "".join(guide_paragraph(paragraph) for paragraph in guide["intro"])
+    physics = "".join(f'<section><h2>{esc(section["title"])}</h2>' +
+                      "".join(guide_paragraph(paragraph) for paragraph in section["paragraphs"]) + '</section>'
+                      for section in guide.get("physics", []))
     timeline = "".join(f'<li><div class="guide-date">{esc(item["date"])}</div><p>{esc(item["text"])}</p>'
                        f'<a href="{esc(item["url"])}" target="_blank" rel="noopener noreferrer">{esc(item["source"])} ↗</a></li>'
                        for item in guide["timeline"])
     sections = "".join(f'<section><h2>{esc(section["title"])}</h2>' +
-                       "".join(f'<p>{esc(paragraph)}</p>' for paragraph in section["paragraphs"]) + '</section>'
+                       "".join(guide_paragraph(paragraph) for paragraph in section["paragraphs"]) + '</section>'
                        for section in guide["sections"])
     related = "".join(f'<a href="{esc(CANONICAL_BASE)}guides/{other}/">{esc(GUIDES[other]["title"])} →</a>'
                       for other in guide["related"])
     body = (f'<main class="guide-page"><p class="story-breadcrumb"><a href="{esc(CANONICAL_BASE)}guides/">← All guides</a></p>'
             f'<div class="eyebrow">COMPACT OBJECTS · FIELD GUIDE</div><h1>{esc(guide["title"])}</h1>'
-            f'<p class="guide-dek">{esc(guide["dek"])}</p><p class="guide-updated">Source-checked (AI-assisted) {esc(guide["updated"])}</p>'
-            f'<div class="guide-intro">{intro}</div><section class="guide-timeline"><h2>How the evidence developed</h2>'
+            f'<p class="guide-dek">{esc(guide["dek"])}</p><p class="guide-updated">Updated {esc(guide["updated"])}</p>'
+            f'<div class="guide-intro">{intro}</div>{guide_figure(guide["diagram"])}'
+            f'<div class="guide-physics">{physics}</div><section class="guide-timeline"><h2>How the evidence developed</h2>'
             f'<p>Ideas, models and detections are different milestones. Follow the original papers and historical records below.</p>'
             f'<ol>{timeline}</ol></section><div class="guide-sections">{sections}</div>'
             f'<section class="guide-related"><h2>Related guides</h2>{related}</section></main>')
@@ -1196,6 +1223,13 @@ def rebuild_site(issues):
         directory = guides / slug
         directory.mkdir(exist_ok=True)
         (directory / "index.html").write_text(render_guide(slug))
+    diagram_dir = SITE / "assets" / "guides"
+    diagram_dir.mkdir(parents=True, exist_ok=True)
+    for guide in GUIDES.values():
+        name = guide["diagram"]["file"]
+        if not re.fullmatch(r"[a-z0-9-]+\.svg", name):
+            raise ValueError(f"Invalid guide diagram name: {name}")
+        shutil.copyfile(ROOT / "guide_assets" / name, diagram_dir / name)
     write_feed(issues)
     write_sitemap(issues)
     # Search Console and future AdSense proofs are public site files, not credentials.

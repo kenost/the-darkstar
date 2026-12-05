@@ -54,6 +54,7 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertTrue((Path(directory) / "topics" / "index.html").is_file())
                 self.assertTrue((Path(directory) / "topics" / "neutron-stars" / "index.html").is_file())
                 self.assertTrue((Path(directory) / "guides" / "black-holes" / "index.html").is_file())
+                self.assertTrue((Path(directory) / "assets" / "guides" / "black-hole-geometry.svg").is_file())
                 self.assertIn("The first paragraph.", (Path(directory) / "index.html").read_text())
                 self.assertNotIn("#story-0", (Path(directory) / "index.html").read_text().split('class="leadgrid"')[1].split('</div>')[0])
 
@@ -97,13 +98,22 @@ class DiscoveryTests(unittest.TestCase):
         page = publish.render_guide("black-holes")
         self.assertIn("Michell", page)
         self.assertIn("Oppenheimer", page)
+        self.assertIn("Kerr", page)
         self.assertIn("Event Horizon Telescope", page)
+        self.assertIn("photon sphere", page)
         self.assertIn('href="https://doi.org/10.1098/rstl.1784.0008"', page)
+        self.assertIn('assets/guides/black-hole-geometry.svg', page)
+        self.assertIn('Sources: <a href=', page)
+        self.assertIn('Open diagram at full size', page)
         self.assertIn(f'<link rel="canonical" href="{publish.CANONICAL_BASE}guides/black-holes/">', page)
+        self.assertNotIn('AI-assisted', publish.render_guides_index())
+        self.assertNotIn('not regenerated', publish.render_guides_index())
         for slug in publish.GUIDES:
             guide = publish.render_guide(slug)
             self.assertIn('How the evidence developed', guide)
             self.assertGreaterEqual(guide.count('target="_blank"'), 4)
+            self.assertNotIn('AI-assisted', guide)
+            self.assertNotIn('not regenerated', guide)
 
     def test_curated_guide_data_has_valid_sources_and_relationships(self):
         self.assertEqual(set(publish.GUIDES), {"black-holes", "neutron-stars", "pulsars", "magnetars", "white-dwarfs"})
@@ -112,6 +122,17 @@ class DiscoveryTests(unittest.TestCase):
             self.assertGreaterEqual(len(guide["timeline"]), 4, slug)
             self.assertTrue(all(item["url"].startswith("https://") for item in guide["timeline"]))
             self.assertTrue(all(other in publish.GUIDES and other != slug for other in guide["related"]))
+            self.assertTrue((publish.ROOT / "guide_assets" / guide["diagram"]["file"]).is_file())
+            svg = ET.parse(publish.ROOT / "guide_assets" / guide["diagram"]["file"])
+            self.assertTrue(svg.getroot().tag.endswith('svg'))
+            tags = {node.tag.rsplit('}', 1)[-1] for node in svg.getroot().iter()}
+            self.assertTrue({'title', 'desc'} <= tags)
+            self.assertFalse({'script', 'foreignObject', 'image'} & tags)
+            self.assertGreaterEqual(len(guide["physics"]), 2)
+            for section in guide["physics"]:
+                for paragraph in section["paragraphs"]:
+                    self.assertTrue(paragraph["sources"])
+                    self.assertTrue(all(source["url"].startswith("https://") for source in paragraph["sources"]))
 
 
 if __name__ == "__main__":

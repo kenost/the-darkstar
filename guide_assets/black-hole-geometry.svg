@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" role="img" aria-labelledby="title desc">
+<title id="title">Non-spinning and spinning black-hole geometry</title><desc id="desc">Left: a Schwarzschild event horizon with the unstable photon sphere outside it. Right: a Kerr event horizon inside an ergosphere, widest around the equator. Schematic, not a view of matter or an image from a telescope.</desc>
+<rect width="960" height="500" fill="#f2eee5"/>
+<text x="240" y="52" text-anchor="middle" fill="#17242a" font-family="Arial,sans-serif" font-size="25" font-weight="700">Schwarzschild · no spin</text>
+<text x="720" y="52" text-anchor="middle" fill="#17242a" font-family="Arial,sans-serif" font-size="25" font-weight="700">Kerr · spinning</text>
+<line x1="480" y1="70" x2="480" y2="450" stroke="#b2b5b1" stroke-width="2"/>
+<circle cx="240" cy="250" r="120" fill="none" stroke="#b77a51" stroke-width="5" stroke-dasharray="12 9"/>
+<circle cx="240" cy="250" r="80" fill="#17242a"/>
+<line x1="320" y1="250" x2="395" y2="250" stroke="#17242a" stroke-width="2"/><text x="402" y="255" fill="#17242a" font-family="Arial,sans-serif" font-size="18">event horizon</text>
+<line x1="155" y1="165" x2="90" y2="121" stroke="#a26642" stroke-width="2"/><text x="55" y="112" fill="#854b2e" font-family="Arial,sans-serif" font-size="18">photon sphere</text>
+<ellipse cx="720" cy="250" rx="153" ry="79" fill="#d7b29a" stroke="#a26642" stroke-width="3"/>
+<circle cx="720" cy="250" r="79" fill="#17242a"/>
+<line x1="797" y1="240" x2="865" y2="220" stroke="#17242a" stroke-width="2"/><text x="870" y="224" fill="#17242a" font-family="Arial,sans-serif" font-size="17">horizon</text>
+<line x1="845" y1="294" x2="894" y2="328" stroke="#a26642" stroke-width="2"/><text x="900" y="335" fill="#854b2e" font-family="Arial,sans-serif" font-size="17" text-anchor="end">ergosphere</text>
+<path d="M 618 112 Q 720 70 819 112" fill="none" stroke="#a26642" stroke-width="4"/><path d="M 819 112 l -15 -3 l 9 -13" fill="#a26642"/>
+<text x="720" y="143" text-anchor="middle" fill="#854b2e" font-family="Arial,sans-serif" font-size="17">spin · frame dragging</text>
+<text x="480" y="463" text-anchor="middle" fill="#59646b" font-family="Arial,sans-serif" font-size="17">Conceptual cross-sections · not a photograph or a common scale</text>
+</svg>

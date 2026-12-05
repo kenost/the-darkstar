@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+<title id="title">Magnetar crust and surrounding magnetic field</title><desc id="desc">Conceptual field lines surround a neutron star with a crust. The drawing conveys the distinction between the star and its magnetosphere, not a measured field map or a particular burst mechanism.</desc>
+<rect width="900" height="500" fill="#f2eee5"/>
+<text x="42" y="45" fill="#17242a" font-family="Arial,sans-serif" font-size="26" font-weight="700">A magnetic star and its surroundings</text>
+<path d="M 297 184 C 95 92 70 392 297 316" fill="none" stroke="#b77a51" stroke-width="3"/>
+<path d="M 297 184 C 171 43 107 441 297 316" fill="none" stroke="#b77a51" stroke-width="3"/>
+<path d="M 297 184 C 500 92 526 392 297 316" fill="none" stroke="#b77a51" stroke-width="3"/>
+<path d="M 297 184 C 421 43 489 441 297 316" fill="none" stroke="#b77a51" stroke-width="3"/>
+<circle cx="297" cy="250" r="82" fill="#416674" stroke="#17242a" stroke-width="5"/>
+<circle cx="297" cy="250" r="67" fill="none" stroke="#d2d7cf" stroke-width="3"/>
+<line x1="372" y1="272" x2="575" y2="155" stroke="#17242a" stroke-width="2"/><text x="590" y="162" fill="#17242a" font-family="Arial,sans-serif" font-size="20">crust and dense interior</text>
+<line x1="421" y1="111" x2="575" y2="244" stroke="#a26642" stroke-width="2"/><text x="590" y="250" fill="#854b2e" font-family="Arial,sans-serif" font-size="20">magnetosphere</text>
+<text x="590" y="323" fill="#17242a" font-family="Arial,sans-serif" font-size="19">field geometry is illustrative</text>
+<text x="450" y="466" text-anchor="middle" fill="#59646b" font-family="Arial,sans-serif" font-size="17">Not a measured field map or a specific flare model</text>
+</svg>
