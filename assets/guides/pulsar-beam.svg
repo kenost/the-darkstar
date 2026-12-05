@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+<title id="title">Why a rotating pulsar makes repeated pulses</title><desc id="desc">A neutron star with a tilted magnetic axis sends beams in two directions. A distant observer detects a pulse whenever a beam crosses the line of sight. Schematic, not to scale.</desc>
+<rect width="900" height="500" fill="#f2eee5"/>
+<text x="42" y="45" fill="#17242a" font-family="Arial,sans-serif" font-size="26" font-weight="700">A rotating beam, not a flashing surface</text>
+<line x1="294" y1="93" x2="294" y2="425" stroke="#647781" stroke-width="3" stroke-dasharray="10 8"/>
+<path d="M 310 120 Q 355 135 330 173" fill="none" stroke="#a26642" stroke-width="4"/><path d="M 330 173 l -12 -13 l 17 -1" fill="#a26642"/>
+<polygon points="319,224 752,118 752,173" fill="#c58455" opacity=".45"/>
+<polygon points="264,272 68,315 82,358" fill="#c58455" opacity=".45"/>
+<circle cx="294" cy="250" r="66" fill="#416674" stroke="#17242a" stroke-width="3"/>
+<line x1="80" y1="304" x2="750" y2="145" stroke="#a26642" stroke-width="3" stroke-dasharray="9 7"/>
+<text x="565" y="284" fill="#854b2e" font-family="Arial,sans-serif" font-size="18">tilted magnetic axis</text>
+<text x="70" y="340" fill="#59646b" font-family="Arial,sans-serif" font-size="18">spin axis</text>
+<line x1="360" y1="211" x2="731" y2="150" stroke="#17242a" stroke-width="2" stroke-dasharray="8 7"/>
+<circle cx="761" cy="145" r="25" fill="#b77a51"/>
+<text x="760" y="103" text-anchor="middle" fill="#17242a" font-family="Arial,sans-serif" font-size="20">observer</text>
+<text x="578" y="205" fill="#17242a" font-family="Arial,sans-serif" font-size="18">line of sight</text>
+<text x="450" y="466" text-anchor="middle" fill="#59646b" font-family="Arial,sans-serif" font-size="17">A pulse arrives when a beam sweeps across the observer</text>
+</svg>

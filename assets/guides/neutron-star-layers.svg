@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+<title id="title">Possible layers inside a neutron star</title><desc id="desc">A schematic cutaway from crust through neutron-rich outer core to an inner core whose composition is unresolved. Layer thicknesses are not to scale.</desc>
+<rect width="900" height="500" fill="#f2eee5"/>
+<text x="42" y="45" fill="#17242a" font-family="Arial,sans-serif" font-size="26" font-weight="700">A model of the interior</text>
+<circle cx="270" cy="260" r="181" fill="#8fa6ab" stroke="#17242a" stroke-width="3"/>
+<circle cx="270" cy="260" r="167" fill="#b8c5c6"/>
+<circle cx="270" cy="260" r="146" fill="#56808a"/>
+<circle cx="270" cy="260" r="83" fill="#bd8c70" stroke="#f2eee5" stroke-width="3" stroke-dasharray="9 6"/>
+<path d="M 444 229 L 526 122 L 549 122" fill="none" stroke="#17242a" stroke-width="2"/><text x="558" y="129" fill="#17242a" font-family="Arial,sans-serif" font-size="20">outer crust · nuclei</text>
+<path d="M 431 308 L 526 202 L 549 202" fill="none" stroke="#17242a" stroke-width="2"/><text x="558" y="209" fill="#17242a" font-family="Arial,sans-serif" font-size="20">inner crust · free neutrons</text>
+<path d="M 385 355 L 526 282 L 549 282" fill="none" stroke="#17242a" stroke-width="2"/><text x="558" y="289" fill="#17242a" font-family="Arial,sans-serif" font-size="20">outer core · neutron-rich fluid</text>
+<path d="M 328 320 L 526 363 L 549 363" fill="none" stroke="#854b2e" stroke-width="2"/><text x="558" y="371" fill="#854b2e" font-family="Arial,sans-serif" font-size="20">inner core · composition uncertain</text>
+<text x="450" y="468" text-anchor="middle" fill="#59646b" font-family="Arial,sans-serif" font-size="17">Schematic layers · relative sizes and exotic phases are not established</text>
+</svg>
