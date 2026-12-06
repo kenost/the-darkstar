@@ -145,33 +145,57 @@ def prior_issues():
     return sorted((json.loads(p.read_text()) for p in ISSUES.glob("*.json")), key=lambda x: x["date"], reverse=True)
 
 
+def paper_in_scope(title, abstract):
+    """Keep the daily feed on established compact remnants, including white dwarfs."""
+    title = title.lower()
+    abstract = abstract.lower()[:450]
+    if re.search(r"black[ -]holes?|neutron[ -]stars?|white[ -]dwarfs?|pulsars?|magnetars?", title):
+        return True
+    if re.search(r"gravitational[ -]waves?|compact[ -]binar", title):
+        return bool(re.search(r"black[ -]holes?|neutron[ -]stars?|white[ -]dwarfs?", abstract))
+    if re.search(r"cataclysmic[ -]variables?|\bnovae?\b", title):
+        return bool(re.search(r"white[ -]dwarfs?", abstract))
+    return False
+
+
 def fetch_papers():
-    params = {"search_query": "cat:astro-ph.HE OR cat:gr-qc", "start": 0,
-              "max_results": 250, "sortBy": "submittedDate", "sortOrder": "descending"}
-    response = requests.get("https://export.arxiv.org/api/query", params=params, headers=HEADERS, timeout=35)
-    response.raise_for_status()
-    feed = ET.fromstring(response.content)
+    # Keep the established feed intact; a narrower stellar feed supplements it
+    # without letting an optional white-dwarf lookup block the whole edition.
+    queries = (("cat:astro-ph.HE OR cat:gr-qc", 250, True),
+               ('cat:astro-ph.SR AND (ti:"white dwarf" OR ti:"white dwarfs" OR ti:"cataclysmic variable" OR ti:nova OR ti:novae)', 120, False))
     papers = []
-    for entry in feed.findall("a:entry", ATOM):
-        url = clean(entry.findtext("a:id", "", ATOM))
-        arxiv_id = url.rsplit("/", 1)[-1].split("v")[0]
-        title = clean(entry.findtext("a:title", "", ATOM))
-        abstract = clean(entry.findtext("a:summary", "", ATOM))
-        authors = [clean(a.findtext("a:name", "", ATOM)) for a in entry.findall("a:author", ATOM)]
-        title_lower = title.lower()
-        if not (re.search(r"black hole|neutron star|pulsar|magnetar", title_lower) or
-                (re.search(r"gravitational.wave|compact.binar", title_lower) and
-                 re.search(r"black hole|neutron star", abstract.lower()[:450]))):
+    seen = set()
+    for query, maximum, required in queries:
+        params = {"search_query": query, "start": 0, "max_results": maximum,
+                  "sortBy": "submittedDate", "sortOrder": "descending"}
+        try:
+            response = requests.get("https://export.arxiv.org/api/query", params=params,
+                                    headers=HEADERS, timeout=35 if required else 20)
+            response.raise_for_status()
+            feed = ET.fromstring(response.content)
+        except (requests.RequestException, ET.ParseError) as exc:
+            if required:
+                raise
+            print(f"Optional white-dwarf feed unavailable: {exc}", file=sys.stderr)
             continue
-        papers.append({"id": arxiv_id, "url": f"https://arxiv.org/abs/{arxiv_id}", "title": title,
-                       "abstract": abstract, "authors": authors, "published": entry.findtext("a:published", "", ATOM)[:10]})
+        for entry in feed.findall("a:entry", ATOM):
+            url = clean(entry.findtext("a:id", "", ATOM))
+            arxiv_id = url.rsplit("/", 1)[-1].split("v")[0]
+            title = clean(entry.findtext("a:title", "", ATOM))
+            abstract = clean(entry.findtext("a:summary", "", ATOM))
+            authors = [clean(a.findtext("a:name", "", ATOM)) for a in entry.findall("a:author", ATOM)]
+            if arxiv_id in seen or not paper_in_scope(title, abstract):
+                continue
+            seen.add(arxiv_id)
+            papers.append({"id": arxiv_id, "url": f"https://arxiv.org/abs/{arxiv_id}", "title": title,
+                           "abstract": abstract, "authors": authors, "published": entry.findtext("a:published", "", ATOM)[:10]})
     if len(papers) < 3:
         raise RuntimeError("Too few relevant research papers in arXiv feed")
     return papers
 
 
 def tokens(text):
-    return set(re.findall(r"[a-z]{4,}", text.lower())) - {"with", "from", "using", "black", "hole", "neutron", "star"}
+    return set(re.findall(r"[a-z]{4,}", text.lower())) - {"with", "from", "using", "black", "hole", "neutron", "star", "white", "dwarf"}
 
 
 def research_theme(paper):
@@ -180,6 +204,8 @@ def research_theme(paper):
     context = (paper["title"] + " " + paper.get("abstract", "")).lower()
     if re.search(r"pulsar|magnetar|fast radio burst", title):
         return "pulsars and magnetars"
+    if re.search(r"white[ -]dwarf|cataclysmic[ -]variable|\bnovae?\b", title):
+        return "white dwarfs and their binaries"
     if re.search(r"merger|gravitational.wave|waveform|ringdown|binary black hole", title):
         return "mergers and gravitational waves"
     if re.search(r"jet|accretion|disk|disc|active galactic|quasar", title):
@@ -190,6 +216,8 @@ def research_theme(paper):
         return "origins and populations"
     if re.search(r"entropy|quantum|hawking|horizon|singularit|gravity", title):
         return "gravity and horizons"
+    if "white dwarf" in context or "white-dwarf" in context:
+        return "white dwarfs and their binaries"
     if "neutron star" in context:
         return "neutron-star observations"
     return "black-hole observations"
@@ -246,11 +274,11 @@ def plan_papers(candidates, previous):
     inputs = [{**{k: p[k] for k in ("id", "title", "abstract", "authors", "published")},
                "beat": research_theme(p)} for p in candidates]
     prompt = ("You are planning today's Darkstar science newspaper. Select 3 to 7 genuinely "
-              "newsworthy, distinct, recent black-hole or neutron-star research preprints from the "
+              "newsworthy, distinct, recent black-hole, neutron-star or white-dwarf research preprints from the "
               "candidate list; choose the COUNT based on the strength and variety of today's work, "
               "not a quota. Favor significant observational results, useful methods, or genuinely "
               "insightful theory. Avoid speculative claims and weak marginal relevance. Include black "
-              "holes and neutron stars if strong papers exist for both. Choose order: strongest lead "
+              "holes, neutron stars and white dwarfs when strong papers exist; do not force a quota for any class. Choose order: strongest lead "
               "first, an accessible explainer second, and a technically substantial paper suitable for "
               "an advanced research briefing third. If selecting four or more, reserve the last slot for a collaborative "
               "paper with at least two authors and a documented earlier collaboration suitable for a team-focused story. "
@@ -497,7 +525,7 @@ def draft_articles(papers, previous, has_people=True, revision_articles=None, re
     kinds = article_kinds(len(papers), has_people)
     profile_brief = ("People = an 800-950 word profile in 6-8 paragraphs about the researchers and their collaboration, NOT another summary of the current paper. Use the current paper as a timely opening, then devote most of the story to the team's locations (only if explicit in frontmatter), previous shared and individual publications, research specialties demonstrated by those works, and the documented sequence of collaboration. Look for prior papers with several current authors: these can show a real earlier collaboration more clearly than vague claims about how a team formed. Name individuals and what their documented work studies; do not assign roles within the new paper unless stated. Academic degrees, appointments and career history require explicit evidence in supplied institutional_profiles; cite the profile URL in profile_source_urls. Do not infer identity or career from same-name publications. Quotes and motivations require explicit evidence; omit them if absent. A modest inference about how their interests converged is welcome when the publication trail supports it, but do not invent personal backstories. If a detail cannot be established, omit it without an aside about not knowing; avoid defensive caveats and process commentary. If the people paper has a long author list, feature several named contributors and accurately describe the rest as a team. Mention 4-8 earlier papers by title or topic and include their arXiv IDs in supporting_source_ids. The people story should read as a vivid substantive profile, not a list of abstract summaries."
                      if has_people else "No people profile is assigned today because no candidate had enough verified earlier publications. Write the assigned research reports; do not invent a team story.")
-    prompt = f"""You are the careful science editor of The Darkstar, a traditional daily newspaper about black holes and neutron stars.
+    prompt = f"""You are the careful science editor of The Darkstar, a traditional daily newspaper about black holes, neutron stars and white dwarfs.
 Write exactly {len(papers)} ORIGINAL articles, one for each input paper, in paper order. Assigned article types in order: {json.dumps(kinds)}. Lead = intermediate research explainer, 450-650 words. Accessible = foundations-level lay-reader explainer, 250-400 words. Analysis = ADVANCED research briefing for readers familiar with compact-object physics, 350-550 words. {profile_brief}
 
 This is explanatory science journalism, not a rewritten abstract. Open with the physical question or tension. Build the causal mechanism in intelligible steps, explain what measurement or model can and cannot tell us, and connect the result to the larger scientific puzzle. Use a clear analogy only when it illuminates the physics, and mark where the analogy breaks. Show the scientist's reasoning, not a list of impressive-sounding results. Vary story structure across the edition. Avoid formulaic 'a new study has...' openings and empty hype.
@@ -842,6 +870,7 @@ def story_url(issue, index):
 TOPICS = (
     ("black-holes", "Black holes", r"black[ -]holes?|\bkerr\b"),
     ("neutron-stars", "Neutron stars & pulsars", r"neutron[ -]stars?|\bpulsars?\b|\bmagnetars?\b|\bCrab Giant Pulses\b"),
+    ("white-dwarfs", "White dwarfs", r"white[ -]dwarfs?|\bcataclysmic[ -]variables?\b|\bnovae?\b"),
     ("gravitational-waves", "Gravitational waves", r"gravitational[ -]waves?|\bwaveforms?\b|\bligo\b|\bvirgo\b|\bquasi[ -]?normal\b|\bringdown\b|pulsar timing arrays?"),
 )
 
@@ -867,7 +896,7 @@ def article_guides(article):
     title = article["source"]["title"]
     patterns = (("gravitational-waves", r"\bgravitational[ -](?:waves?|radiation)\b"),
                 ("magnetars", r"\bmagnetars?\b"), ("pulsars", r"\bpulsars?\b"),
-                ("white-dwarfs", r"\bwhite[ -]dwarfs?\b"),
+                ("white-dwarfs", r"\bwhite[ -]dwarfs?\b|\bcataclysmic[ -]variables?\b|\bnovae?\b"),
                 ("neutron-stars", r"\bneutron[ -]stars?\b"),
                 ("black-holes", r"\bblack[ -]holes?\b"))
     return tuple(slug for slug, pattern in patterns if re.search(pattern, title, re.I))[:2]
@@ -877,7 +906,7 @@ def related_stories(issues, issue, index, limit=3):
     """Rank older articles by shared topic and distinctive title words."""
     article = issue["articles"][index]
     tags = set(article_topics(article))
-    stop = {"about", "after", "black", "holes", "neutron", "stars", "pulsar", "pulsars",
+    stop = {"about", "after", "black", "holes", "neutron", "stars", "white", "dwarfs", "pulsar", "pulsars",
             "gravitational", "waves", "their", "study", "paper", "model", "research"}
     words = lambda a: set(re.findall(r"[a-z]{5,}", (a["title"] + " " + a["source"]["title"]).lower())) - stop
     target_words = words(article)
@@ -944,7 +973,7 @@ def render_story(issue, index, issues=None):
             label = "Previous" if other < index else "Next"
             neighbours.append(f'<a href="{esc(story_url(issue, other))}">{label}: {esc(issue["articles"][other]["title"])} →</a>')
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9df">{story_head(issue, index)}<link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><title>{esc(article["title"])} — The Darkstar</title><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{prefix}style.css?v={STYLE_VERSION}"><script src="{prefix}theme.js" defer></script></head><body>
-<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
+<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · White dwarfs</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
 <header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header>
 <div class="editionbar"><span>{esc(date)}</span><span>OPEN ACCESS STORY</span></div><nav><a href="{esc(edition_url)}">Full edition</a><a href="{esc(CANONICAL_BASE)}topics/">Topics</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
 <main class="single-story"><p class="story-breadcrumb"><a href="{esc(edition_url)}">← {esc(date)} edition</a></p>{article_html(article, date, index, prefix, heading_level=1)}{related_box}<div class="story-neighbours">{''.join(neighbours)}</div></main>
@@ -1031,11 +1060,11 @@ def render_issue(issue, previous, prefix=""):
     article_markup = "".join(article_html(a, date, i, prefix) + related_html([issue] + previous, issue, i)
                              for i, a in enumerate(issue["articles"]))
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9df"><meta name="description" content="{esc(edition_description)}"><link rel="canonical" href="{esc(canonical_url)}"><meta property="og:type" content="website"><meta property="og:title" content="The Darkstar — {esc(date)}"><meta property="og:description" content="{esc(edition_description)}"><meta property="og:url" content="{esc(canonical_url)}"><meta property="og:image" content="{esc(cover_url)}"><meta name="twitter:card" content="summary_large_image"><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{prefix}feed.xml"><title>The Darkstar — {esc(date)}</title><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{prefix}style.css?v={STYLE_VERSION}"><script src="{prefix}theme.js" defer></script></head><body>
-<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
+<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · White dwarfs</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
 <header class="masthead" id="today"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header>
 <div class="editionbar"><span>VOL. {esc(date[:4])} · NO. {esc(date[5:])}</span><span>{esc(dt.date.fromisoformat(date).strftime('%A, %B %d, %Y'))}</span><span>OPEN ACCESS EDITION</span></div>{nav}
 <main><section class="front" aria-label="Front page"><div class="sectionlabel"><span>Today’s front page</span><span>RESEARCH, NOT RUMOUR</span></div>
-<div class="leadgrid"><div class="leadcopy"><div class="eyebrow">BLACK HOLES &amp; NEUTRON STARS / THE LEAD</div><h1><a href="{prefix}{story_path(issue, 0)}">{esc(lead["title"])}</a></h1>{topic_badges(lead)}<p class="leaddeck">{esc(lead["deck"])}</p><a class="continue" href="{prefix}{story_path(issue, 0)}">Continue reading <span>→</span></a></div><figure class="cover"><img src="{prefix}assets/{esc(issue.get('cover_name', date + '-cover.png'))}" alt="{esc(issue.get('cover_alt', 'Conceptual illustration inspired by the lead research paper'))}"><figcaption>{esc(issue.get('cover_caption', 'Conceptual illustration of the lead research, not a specific observation.'))} <a href="{esc(lead["source"]["url"])}">Original paper ↗</a></figcaption></figure></div>
+<div class="leadgrid"><div class="leadcopy"><div class="eyebrow">COMPACT OBJECT RESEARCH / THE LEAD</div><h1><a href="{prefix}{story_path(issue, 0)}">{esc(lead["title"])}</a></h1>{topic_badges(lead)}<p class="leaddeck">{esc(lead["deck"])}</p><a class="continue" href="{prefix}{story_path(issue, 0)}">Continue reading <span>→</span></a></div><figure class="cover"><img src="{prefix}assets/{esc(issue.get('cover_name', date + '-cover.png'))}" alt="{esc(issue.get('cover_alt', 'Conceptual illustration inspired by the lead research paper'))}"><figcaption>{esc(issue.get('cover_caption', 'Conceptual illustration of the lead research, not a specific observation.'))} <a href="{esc(lead["source"]["url"])}">Original paper ↗</a></figcaption></figure></div>
 <div class="teasers" id="stories">{''.join(teaser(a, i) for i, a in enumerate(issue['articles']) if i)}</div></section>
 <div class="rule-title"><span>Inside this edition</span><span>ORIGINAL RESEARCH, MADE READABLE</span></div>
 <div class="article-layout"><div class="article-main">{article_markup}</div><aside><div class="aside-box"><div class="eyebrow">EDITOR’S NOTE</div><h3>A note on evidence</h3><p>These reports interpret newly posted research preprints. They are not a substitute for the papers, and preprints may change after review.</p></div><div class="aside-box"><div class="eyebrow">IN THIS ISSUE</div><ol>{''.join(f'<li><a href="{prefix}{story_path(issue, i)}">{esc(a["title"])}</a></li>' for i, a in enumerate(issue['articles']))}</ol></div></aside></div>
@@ -1066,7 +1095,7 @@ def render_topic_page(issues, slug=None):
                                f'{topic_badges(article)}<p>{esc(article["deck"])}</p></li>')
     description = f"Browse {title.lower()} reporting from The Darkstar's compact-object research archive."
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(url)}"><title>{esc(title)} — The Darkstar</title><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{esc(CANONICAL_BASE)}style.css?v={STYLE_VERSION}"><script src="{esc(CANONICAL_BASE)}theme.js" defer></script></head><body>
-<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
+<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · White dwarfs</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
 <main class="topic-page"><div class="eyebrow">THE OBSERVATORY ARCHIVE</div><h1>{esc(title)}</h1><p>Explore the research questions behind our reports. Topic labels follow explicit terms in article and paper titles; a story may appear under more than one topic.</p>{cards}<ol class="topic-list">{''.join(entries)}</ol></main><footer><strong>THE DARKSTAR</strong><span>AI-assisted reporting on research preprints; consult the original paper for the full evidence.</span><a href="{esc(CANONICAL_BASE)}">Latest issue ↑</a></footer></body></html>'''
 
 
@@ -1077,7 +1106,7 @@ def guide_shell(title, description, url, body, updated=None):
         structured["dateModified"] = updated
     json_ld = json.dumps(structured, ensure_ascii=False).replace("<", "\\u003c")
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(url)}"><meta property="og:type" content="website"><meta property="og:title" content="{esc(title)} — The Darkstar"><meta property="og:description" content="{esc(description)}"><meta property="og:url" content="{esc(url)}"><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><title>{esc(title)} — The Darkstar</title><script type="application/ld+json">{json_ld}</script><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{esc(CANONICAL_BASE)}style.css?v={STYLE_VERSION}"><script src="{esc(CANONICAL_BASE)}theme.js" defer></script></head><body>
-<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · The people studying them</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>{body}
+<div class="topline"><span>Independent research newspaper</span><span>Black holes · Neutron stars · White dwarfs</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>{body}
 <footer><strong>THE DARKSTAR</strong><span>Research history and primary papers; distinguish prediction from observation.</span><a href="{esc(CANONICAL_BASE)}">Latest issue ↑</a></footer></body></html>'''
 
 
@@ -1150,7 +1179,7 @@ def write_feed(issues):
     rss = ET.Element("rss", version="2.0")
     channel = ET.SubElement(rss, "channel")
     for tag, value in (("title", "The Darkstar — daily editions"), ("link", CANONICAL_BASE),
-                       ("description", "Daily research reporting on black holes and neutron stars."),
+                       ("description", "Daily research reporting on black holes, neutron stars and white dwarfs."),
                        ("language", "en")):
         ET.SubElement(channel, tag).text = value
     ET.SubElement(channel, f"{{{atom}}}link", href=FEED_URL, rel="self", type="application/rss+xml")

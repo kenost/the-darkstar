@@ -45,9 +45,10 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertTrue((Path(directory) / publish.story_path(issue, 0) / "index.html").is_file())
                 sitemap = ET.parse(Path(directory) / "sitemap.xml")
                 urls = [x.text for x in sitemap.getroot().iter() if x.tag.endswith("loc")]
-                self.assertEqual(len(urls), 14)
+                self.assertEqual(len(urls), 15)
                 self.assertIn(publish.story_url(issue, 0), urls)
                 self.assertIn(publish.CANONICAL_BASE + "topics/black-holes/", urls)
+                self.assertIn(publish.CANONICAL_BASE + "topics/white-dwarfs/", urls)
                 self.assertIn(publish.CANONICAL_BASE + "guides/black-holes/", urls)
                 self.assertIn(publish.CANONICAL_BASE + "guides/gravitational-waves/", urls)
                 self.assertIn("sitemap.xml", (Path(directory) / "robots.txt").read_text())
@@ -82,6 +83,8 @@ class DiscoveryTests(unittest.TestCase):
         article["title"] = "An unusual signal"
         article["source"]["title"] = "A stellar observation"
         self.assertEqual(publish.article_topics(article), ())
+        article["source"]["title"] = "White dwarf cooling with Gaia"
+        self.assertEqual(publish.article_topics(article), ("white-dwarfs",))
 
     def test_topic_badges_follow_titles_before_ingresses_everywhere(self):
         issue = self.issue()

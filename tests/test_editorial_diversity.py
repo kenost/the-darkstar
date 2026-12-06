@@ -1,9 +1,57 @@
 import unittest
+from unittest.mock import patch
+import requests
 
 import publish
 
 
 class EditorialDiversityTests(unittest.TestCase):
+    def test_white_dwarfs_are_in_scope_without_broadening_to_all_stars(self):
+        self.assertTrue(publish.paper_in_scope("White dwarf crystallization", "Gaia observations"))
+        self.assertTrue(publish.paper_in_scope("White-dwarf merger", "A compact remnant"))
+        self.assertTrue(publish.paper_in_scope("Cataclysmic variable outburst", "A white dwarf accretes gas"))
+        self.assertTrue(publish.paper_in_scope("Gravitational waves from a binary", "Two white dwarfs inspiral"))
+        self.assertFalse(publish.paper_in_scope("Cataclysmic variable outburst", "A source of unknown type"))
+        self.assertFalse(publish.paper_in_scope("Boson star structure", "A hypothetical compact object"))
+        self.assertFalse(publish.paper_in_scope("Solar flares", "Activity on an ordinary star"))
+
+    def test_white_dwarfs_get_their_own_recent_beat(self):
+        self.assertEqual(publish.research_theme({"title": "White dwarf cooling"}),
+                         "white dwarfs and their binaries")
+        self.assertEqual(publish.research_theme({"title": "Neutron star cooling"}),
+                         "neutron-star interiors")
+
+    def test_feed_fetch_includes_stellar_category_and_white_dwarf_only_paper(self):
+        entries = []
+        for i, title in enumerate(("White dwarf crystallization", "Neutron star cooling",
+                                   "Black hole accretion", "Boson star structure")):
+            entries.append(f'<entry><id>https://arxiv.org/abs/2612.0000{i}</id>'
+                           f'<title>{title}</title><summary>Compact-object study</summary>'
+                           '<published>2026-12-06T00:00:00Z</published>'
+                           '<author><name>Test Author</name></author></entry>')
+        class Response:
+            content = ('<feed xmlns="http://www.w3.org/2005/Atom">' + ''.join(entries) + '</feed>').encode()
+            def raise_for_status(self):
+                pass
+        with patch.object(publish.requests, 'get', return_value=Response()) as get:
+            papers = publish.fetch_papers()
+        self.assertIn('cat:astro-ph.SR', get.call_args.kwargs['params']['search_query'])
+        self.assertEqual({p['title'] for p in papers},
+                         {'White dwarf crystallization', 'Neutron star cooling', 'Black hole accretion'})
+
+    def test_optional_stellar_feed_failure_does_not_block_core_feed(self):
+        class Response:
+            content = ('<feed xmlns="http://www.w3.org/2005/Atom">' + ''.join(
+                f'<entry><id>https://arxiv.org/abs/2612.0000{i}</id><title>{title}</title>'
+                '<summary>A compact object</summary><published>2026-12-06T00:00:00Z</published></entry>'
+                for i, title in enumerate(('Black hole merger', 'Neutron star cooling', 'Pulsar timing'))
+            ) + '</feed>').encode()
+            def raise_for_status(self):
+                pass
+        with patch.object(publish.requests, 'get', side_effect=[Response(), requests.Timeout('stellar feed timed out')]):
+            papers = publish.fetch_papers()
+        self.assertEqual(len(papers), 3)
+
     def test_extra_optional_visuals_are_trimmed_without_losing_profile(self):
         visual = {"type": "illustration", "prompt": "A compact star beside a disk",
                   "caption": "Conceptual view of the source geometry.",
