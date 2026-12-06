@@ -1,6 +1,6 @@
 # The Darkstar
 
-A daily, static research newspaper about compact objects: black holes, neutron stars, white dwarfs and carefully framed speculative alternatives. The publisher reads recent arXiv abstracts, selects previously unused papers, uses Sol to select and draft attributed reporting and Terra for an independent source audit, creates a research-inspired cover illustration, and writes a dated edition plus an archive. Every article links to the source preprint, preferably its current arXiv HTML rendering (falling back to the abstract page when HTML is unavailable). It does **not** represent preprints as peer-reviewed findings.
+A daily, static research newspaper about compact objects: black holes, neutron stars, white dwarfs and carefully framed speculative alternatives. The publisher reads recent arXiv abstracts, selects previously unused papers, uses Astra to select and draft attributed reporting and Sol for an independent source audit, creates a research-inspired cover illustration, and writes a dated edition plus an archive. Every article links to the source preprint, preferably its current arXiv HTML rendering (falling back to the abstract page when HTML is unavailable). It does **not** represent preprints as peer-reviewed findings.
 
 ## Repository branches
 
@@ -25,7 +25,7 @@ No AdSense code, account, ads, consent manager, or tracking is enabled. If monet
 
 ```sh
 python3 -m pip install -r requirements.txt
-# OpenClaw must have usable openai/gpt-6.2-sol, openai/gpt-6.1-terra,
+# OpenClaw must have usable openai/gpt-6.2-astra, openai/gpt-6.2-sol,
 # and openai/gpt-image-2.5-flare routes for the preferred raster cover
 python3 publish.py
 python3 -m http.server 8000 --directory site
@@ -37,7 +37,7 @@ For advanced stories, the bounded primary-paper packet includes the introduction
 
 ## Daily automation
 
-The active `darkstar-publish.timer` runs the publisher at 07:20 Helsinki time on Ken's machine. It selects and drafts with `openai/gpt-6.2-sol`, then audits with `openai/gpt-6.1-terra` through the authenticated OpenClaw Gateway, using a dedicated `darkstar-editor` agent with no personal memory or messaging bindings. The publisher verifies the actual model returned and stops rather than publishing on a silent provider fallback. The preferred cover route is `openai/gpt-image-2.5-flare` through the installed OpenClaw image CLI and its existing local OAuth authentication; it does not need a Gemini API key. If the image route is unavailable, Sol attempts a validated SVG illustration before the deterministic fallback. The service allows up to 30 minutes for research and generation. The publisher calls the installed OpenClaw CLI at `~/.npm-global/bin/openclaw` (override with `DARKSTAR_OPENCLAW_BIN`); the agent ID can be overridden with `DARKSTAR_OPENCLAW_AGENT`. Back issues and duplicate checks persist in `issues/`.
+The active `darkstar-publish.timer` runs the publisher at 07:20 Helsinki time on Ken's machine. It selects and drafts with `openai/gpt-6.2-astra`, then audits with `openai/gpt-6.2-sol` through the authenticated OpenClaw Gateway, using a dedicated `darkstar-editor` agent with no personal memory or messaging bindings. The publisher verifies the actual model returned and stops rather than publishing on a silent provider fallback. The preferred cover route is `openai/gpt-image-2.5-flare` through the installed OpenClaw image CLI and its existing local OAuth authentication; it does not need a Gemini API key. If the image route is unavailable, Sol attempts a validated SVG illustration before the deterministic fallback. The service allows up to 30 minutes for research and generation. The publisher calls the installed OpenClaw CLI at `~/.npm-global/bin/openclaw` (override with `DARKSTAR_OPENCLAW_BIN`); the agent ID can be overridden with `DARKSTAR_OPENCLAW_AGENT`. Back issues and duplicate checks persist in `issues/`.
 
 Generation is not run by GitHub Actions because the Gateway's local OAuth profile is not available to a GitHub-hosted runner. If moving generation to GitHub later, configure a supported hosted model credential and an equivalent publishing route first.
 

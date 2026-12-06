@@ -31,8 +31,8 @@ CANONICAL_BASE = "https://kenost.github.io/the-darkstar/"
 STYLE_VERSION = hashlib.sha256((ROOT / "public_assets/style.css").read_bytes()).hexdigest()[:10]
 FEED_URL = CANONICAL_BASE + "feed.xml"
 FOLLOW_URL = "https://follow.it/feeds?enter-website=" + CANONICAL_BASE
-SOL_MODEL = os.getenv("DARKSTAR_SOL_MODEL", "openai/gpt-6.2-sol")
-TERRA_MODEL = os.getenv("DARKSTAR_TERRA_MODEL", "openai/gpt-6.1-terra")
+RESEARCH_MODEL = os.getenv("DARKSTAR_RESEARCH_MODEL", "openai/gpt-6.2-astra")
+REVIEW_MODEL = os.getenv("DARKSTAR_REVIEW_MODEL", "openai/gpt-6.2-sol")
 IMAGE_MODEL = os.getenv("DARKSTAR_IMAGE_MODEL", "openai/gpt-image-2.5-flare")
 OPENCLAW_BIN = os.getenv("DARKSTAR_OPENCLAW_BIN", str(Path.home() / ".npm-global/bin/openclaw"))
 OPENCLAW_AGENT = os.getenv("DARKSTAR_OPENCLAW_AGENT", "darkstar-editor")
@@ -301,7 +301,7 @@ def plan_papers(candidates, previous):
               "distinct question each answers in your reason. Older headlines: " + json.dumps(prior_titles[:60]) + ". Candidates: " +
               json.dumps(inputs, ensure_ascii=False) +
               '. Return JSON object {"ids":[arxiv IDs in selected order],"reason":"one sentence"}.')
-    raw = gateway_text(prompt, SOL_MODEL, "plan", timeout=180, thinking="low")
+    raw = gateway_text(prompt, RESEARCH_MODEL, "plan", timeout=180, thinking="low")
     ids = parse_ai_json(raw)["ids"]
     lookup = {p["id"]: p for p in candidates}
     if not 3 <= len(ids) <= 7 or len(set(ids)) != len(ids) or any(i not in lookup for i in ids):
@@ -638,7 +638,7 @@ Return JSON object with keys: articles (array of {len(papers)} objects: kind, ti
                    "edition in the same JSON schema.")
         if revision_articles:
             prompt += "\nPrevious draft: " + json.dumps(revision_articles, ensure_ascii=False)[:35000]
-    raw = gateway_text(prompt, SOL_MODEL, "draft", timeout=600, thinking="medium")
+    raw = gateway_text(prompt, RESEARCH_MODEL, "draft", timeout=600, thinking="medium")
     data = parse_ai_json(raw)
     articles = data["articles"]
     if len(articles) != len(papers) or (assigned_kinds is None and not data.get("image_prompt")):
@@ -696,7 +696,7 @@ def audit_articles(articles, papers, image_caption, retry_hint=None):
               "advanced analysis near 350-550, and the people profile near 650-850 in 6-8 paragraphs. Preserve verified prior-work detail. "
               "For advanced analysis verify the current-paper contribution and each prior-work comparison against cited_research; preserve supported technical content rather than turning it into another beginner explainer. "
               "Also check completeness against the supplied Results/Discussion passages: is a consequential result or comparison missing from the lead, is the method's novelty relative to earlier work clear, and are uncertainty bands and runtime benchmarks qualified by how they were constructed? "
-              "If a source-supported omission materially weakens an advanced story, request one targeted writer revision; do not manufacture a number or force an irrelevant result. Distinguish algorithmic exactness from model adequacy and separate tests of different approximations when warranted. "
+              "If a source-supported omission materially changes the advanced story's central takeaway, request a targeted writer revision; do not manufacture a number or force an irrelevant result. Do not demand every secondary result, slope or software name merely because it appears in the source packet. If several material corrections are needed, list them together in the first review rather than revealing one new requirement per pass. Once the main finding, novelty and limitations are accurately represented, approve without expanding the scope. Distinguish algorithmic exactness from model adequacy and separate tests of different approximations when warranted. "
               "Check each visual prompt/caption/alt too. Keep only a source-grounded illustrative scene that adds visual understanding; remove a text-card, flowchart, or unsupported image by setting visual:null. No words or labels within the image. "
               "Check each equation against the source and its explanation. Keep only an equation that is accurate and useful; otherwise use equations:[]. "
               "Check the cover caption against the FIRST paper and revise any unsupported claim; explain the scene rather than AI production. "
@@ -711,7 +711,7 @@ def audit_articles(articles, papers, image_caption, retry_hint=None):
               json.dumps(submitted, ensure_ascii=False) + " Cover caption: " + image_caption)
     if retry_hint:
         prompt += " Previous review output was invalid: " + clean(retry_hint)[:500] + ". Correct the format and review again."
-    raw = gateway_text(prompt, TERRA_MODEL, "audit", timeout=600, thinking="medium")
+    raw = gateway_text(prompt, REVIEW_MODEL, "audit", timeout=600, thinking="medium")
     audited_data = parse_ai_json(raw)
     revision_requests = audited_data.get("revision_requests") or []
     if not isinstance(revision_requests, list) or any(not isinstance(x, str) for x in revision_requests):
@@ -845,7 +845,7 @@ def create_svg_cover(prompt, destination, diagram=False):
     instruction += ("Use only svg, g, rect, circle, ellipse, path, line, polyline, polygon, defs, "
                     "linearGradient, radialGradient, stop. Use inline presentation attributes, no CSS, "
                     "scripts, images, external references, filters or masks. Keep under 50 KB.")
-    svg = gateway_text(instruction, SOL_MODEL, "svg-cover", timeout=180, thinking="low")
+    svg = gateway_text(instruction, RESEARCH_MODEL, "svg-cover", timeout=180, thinking="low")
     svg = re.sub(r"^```(?:svg|xml)?\s*|\s*```$", "", svg.strip(), flags=re.I)
     if len(svg.encode()) > 60000:
         raise ValueError("AI SVG cover too large")
@@ -1485,8 +1485,8 @@ def main():
     issue = {"date": args.date, "papers": [{k: p[k] for k in ("id", "url", "title")} for p in papers],
              "articles": articles, "image_prompt": image_prompt, "cover_name": cover.name,
              "cover_credit": cover_credit, "cover_caption": image_caption,
-             "models": {"selection": SOL_MODEL, "draft": SOL_MODEL, "audit": TERRA_MODEL,
-                        "svg_cover": SOL_MODEL, "raster_cover": IMAGE_MODEL},
+             "models": {"selection": RESEARCH_MODEL, "draft": RESEARCH_MODEL, "audit": REVIEW_MODEL,
+                        "svg_cover": RESEARCH_MODEL, "raster_cover": IMAGE_MODEL},
              "generated_at": dt.datetime.now(dt.timezone.utc).isoformat()}
     issue_file.write_text(json.dumps(issue, ensure_ascii=False, indent=2) + "\n")
     rebuild_site([issue] + previous)
