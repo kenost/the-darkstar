@@ -1054,17 +1054,29 @@ def story_head(issue, index):
     description = clean(article["deck"])[:300]
     url = story_url(issue, index)
     published = issue.get("generated_at", issue["date"] + "T12:00:00+00:00")
-    structured = {"@context": "https://schema.org", "@type": "Article",
+    source = article["source"]
+    citation = {"@type": "ScholarlyArticle", "name": source["title"], "url": source["url"],
+                "identifier": "arXiv:" + source["id"],
+                "author": [{"@type": "Person", "name": name} for name in source.get("authors", [])]}
+    structured = {"@context": "https://schema.org", "@type": "NewsArticle",
                   "headline": title, "description": description, "url": url,
                   "datePublished": published, "dateModified": published,
                   "author": {"@type": "Organization", "name": "The Darkstar"},
                   "publisher": {"@type": "Organization", "name": "The Darkstar"},
-                  "citation": article["source"]["url"], "isAccessibleForFree": True}
-    image = (article.get("visual_name") or (issue.get("cover_name") if index == 0 else None))
+                  "citation": citation, "isAccessibleForFree": True}
+    labels = {slug: label for slug, label, _ in TOPICS}
+    topics = article_topics(article)
+    if topics:
+        structured["about"] = [{"@type": "Thing", "name": labels[slug],
+                                "url": CANONICAL_BASE + "topics/" + slug + "/"} for slug in topics]
+    image = article.get("visual_name") or (issue.get("cover_name", issue["date"] + "-cover.png") if index == 0 else None)
+    if not image or not image.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+        image = "social-default.png"
     if image:
         structured["image"] = CANONICAL_BASE + "assets/" + image
     json_ld = json.dumps(structured, ensure_ascii=False).replace("<", "\\u003c")
-    image_meta = (f'<meta property="og:image" content="{esc(structured["image"])}">' if image else "")
+    image_meta = (f'<meta property="og:image" content="{esc(structured["image"])}">'
+                  f'<meta name="twitter:image" content="{esc(structured["image"])}">')
     return (f'<meta name="description" content="{esc(description)}">'
             f'<link rel="canonical" href="{esc(url)}">'
             f'<meta property="og:type" content="article">'
@@ -1358,7 +1370,11 @@ def rebuild_site(issues):
         raise RuntimeError("No saved editions to build")
     SITE.mkdir(exist_ok=True)
     (SITE / ".nojekyll").touch()
-    for asset in ("style.css", "theme.js"):
+    for asset in ("style.css", "theme.js", "social-default.png"):
+        if asset == "social-default.png":
+            (SITE / "assets").mkdir(exist_ok=True)
+            shutil.copyfile(ROOT / "public_assets" / asset, SITE / "assets" / asset)
+            continue
         shutil.copyfile(ROOT / "public_assets" / asset, SITE / asset)
     for position, issue in enumerate(issues):
         edition = SITE / "issues" / issue["date"]

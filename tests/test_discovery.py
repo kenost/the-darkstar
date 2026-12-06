@@ -34,8 +34,21 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIn('<h1>What &lt;b&gt; Makes a Pulsar Tick?</h1>', page)
         self.assertIn(f'<a class="name" href="{publish.CANONICAL_BASE}" aria-label="The Darkstar — latest issue">', page)
         self.assertIn('timing evidence &amp; its limits', page)
-        self.assertEqual(json.loads(page.split('<script type="application/ld+json">')[1].split('</script>')[0])["citation"],
-                         "https://arxiv.org/abs/2612.02588")
+        data = json.loads(page.split('<script type="application/ld+json">')[1].split('</script>')[0])
+        self.assertEqual(data["@type"], "NewsArticle")
+        self.assertEqual(data["author"]["name"], "The Darkstar")
+        self.assertEqual(data["citation"]["identifier"], "arXiv:2612.02588")
+        self.assertEqual(data["citation"]["author"][0]["name"], "A. Researcher")
+        self.assertEqual(data["citation"]["url"], "https://arxiv.org/abs/2612.02588")
+        self.assertIn('name="twitter:image"', page)
+        self.assertIn('property="og:image"', page)
+
+    def test_nonlead_and_svg_use_neutral_raster_card(self):
+        issue = self.issue()
+        issue["articles"].append(dict(issue["articles"][0], visual_name="diagram.svg"))
+        page = publish.render_story(issue, 1)
+        self.assertIn('assets/social-default.png', page)
+        self.assertNotIn('og:image" content="' + publish.CANONICAL_BASE + 'assets/diagram.svg', page)
 
     def test_rebuild_creates_story_sitemap_feed_and_only_allowed_support_files(self):
         issue = self.issue()
