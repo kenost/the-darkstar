@@ -12,7 +12,10 @@ class EditorialDiversityTests(unittest.TestCase):
         self.assertTrue(publish.paper_in_scope("Cataclysmic variable outburst", "A white dwarf accretes gas"))
         self.assertTrue(publish.paper_in_scope("Gravitational waves from a binary", "Two white dwarfs inspiral"))
         self.assertFalse(publish.paper_in_scope("Cataclysmic variable outburst", "A source of unknown type"))
-        self.assertFalse(publish.paper_in_scope("Boson star structure", "A hypothetical compact object"))
+        for title in ("Boson star structure", "Strange star oscillations",
+                      "Quark-star mergers", "Proca stars in gravity", "Gravastar spectra"):
+            self.assertTrue(publish.paper_in_scope(title, "A hypothetical compact object"), title)
+        self.assertTrue(publish.paper_in_scope("Gravitational waves from a binary", "Two boson stars inspiral"))
         self.assertFalse(publish.paper_in_scope("Solar flares", "Activity on an ordinary star"))
 
     def test_white_dwarfs_get_their_own_recent_beat(self):
@@ -20,6 +23,8 @@ class EditorialDiversityTests(unittest.TestCase):
                          "white dwarfs and their binaries")
         self.assertEqual(publish.research_theme({"title": "Neutron star cooling"}),
                          "neutron-star interiors")
+        self.assertEqual(publish.research_theme({"title": "Boson star oscillations"}),
+                         "speculative compact objects")
 
     def test_feed_fetch_includes_stellar_category_and_white_dwarf_only_paper(self):
         entries = []
@@ -35,9 +40,10 @@ class EditorialDiversityTests(unittest.TestCase):
                 pass
         with patch.object(publish.requests, 'get', return_value=Response()) as get:
             papers = publish.fetch_papers()
-        self.assertIn('cat:astro-ph.SR', get.call_args.kwargs['params']['search_query'])
+        self.assertIn('cat:astro-ph.SR', get.call_args_list[1].kwargs['params']['search_query'])
+        self.assertIn('cat:hep-th', get.call_args_list[2].kwargs['params']['search_query'])
         self.assertEqual({p['title'] for p in papers},
-                         {'White dwarf crystallization', 'Neutron star cooling', 'Black hole accretion'})
+                         {'White dwarf crystallization', 'Neutron star cooling', 'Black hole accretion', 'Boson star structure'})
 
     def test_optional_stellar_feed_failure_does_not_block_core_feed(self):
         class Response:
@@ -48,9 +54,31 @@ class EditorialDiversityTests(unittest.TestCase):
             ) + '</feed>').encode()
             def raise_for_status(self):
                 pass
-        with patch.object(publish.requests, 'get', side_effect=[Response(), requests.Timeout('stellar feed timed out')]):
+        with patch.object(publish.requests, 'get', side_effect=[Response(), requests.Timeout('stellar feed timed out'),
+                                                               requests.Timeout('theory feed timed out')]):
             papers = publish.fetch_papers()
         self.assertEqual(len(papers), 3)
+
+    def test_explicit_theory_feed_is_optional_and_deduplicated(self):
+        def feed(title, ident):
+            class Response:
+                content = (f'<feed xmlns="http://www.w3.org/2005/Atom"><entry>'
+                           f'<id>https://arxiv.org/abs/{ident}</id><title>{title}</title>'
+                           '<summary>Compact-object model</summary></entry></feed>').encode()
+                def raise_for_status(self):
+                    pass
+            return Response()
+        core = feed('Black hole merger', '2612.00001')
+        # The core feed must still supply enough papers when the optional feeds are present.
+        core.content = core.content.replace(b'</feed>',
+            b'<entry><id>https://arxiv.org/abs/2612.00002</id><title>Neutron star timing</title>'
+            b'<summary>Compact star</summary></entry><entry><id>https://arxiv.org/abs/2612.00003</id>'
+            b'<title>Pulsar signal</title><summary>Compact star</summary></entry></feed>')
+        with patch.object(publish.requests, 'get', side_effect=[core, feed('White dwarf cooling', '2612.00004'),
+                                                               feed('Boson star oscillations', '2612.00005')]) as get:
+            papers = publish.fetch_papers()
+        self.assertIn('cat:hep-th', get.call_args.kwargs['params']['search_query'])
+        self.assertEqual(len({p['id'] for p in papers}), 5)
 
     def test_extra_optional_visuals_are_trimmed_without_losing_profile(self):
         visual = {"type": "illustration", "prompt": "A compact star beside a disk",

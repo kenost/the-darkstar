@@ -45,10 +45,13 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertTrue((Path(directory) / publish.story_path(issue, 0) / "index.html").is_file())
                 sitemap = ET.parse(Path(directory) / "sitemap.xml")
                 urls = [x.text for x in sitemap.getroot().iter() if x.tag.endswith("loc")]
-                self.assertEqual(len(urls), 15)
+                self.assertEqual(len(urls), 26)
                 self.assertIn(publish.story_url(issue, 0), urls)
                 self.assertIn(publish.CANONICAL_BASE + "topics/black-holes/", urls)
                 self.assertIn(publish.CANONICAL_BASE + "topics/white-dwarfs/", urls)
+                self.assertIn(publish.CANONICAL_BASE + "topics/pulsars/", urls)
+                self.assertIn(publish.CANONICAL_BASE + "topics/exotic-compact-objects/", urls)
+                self.assertIn(publish.CANONICAL_BASE + "topics/accretion-disks/", urls)
                 self.assertIn(publish.CANONICAL_BASE + "guides/black-holes/", urls)
                 self.assertIn(publish.CANONICAL_BASE + "guides/gravitational-waves/", urls)
                 self.assertIn("sitemap.xml", (Path(directory) / "robots.txt").read_text())
@@ -68,23 +71,48 @@ class DiscoveryTests(unittest.TestCase):
         older["date"] = "2026-12-01"
         older["articles"][0]["source"]["id"] = "2612.01833"
         older["articles"][0]["title"] = "A pulsar clock reveals a hidden glitch"
-        self.assertIn("neutron-stars", publish.article_topics(current["articles"][0]))
+        self.assertIn("pulsars", publish.article_topics(current["articles"][0]))
         related = publish.related_stories([current, older], current, 0)
         self.assertEqual(related, [(older, 0)])
         page = publish.render_story(current, 0, [current, older])
         self.assertIn(publish.story_url(older, 0), page)
-        self.assertIn(publish.CANONICAL_BASE + "topics/neutron-stars/", page)
+        self.assertIn(publish.CANONICAL_BASE + "topics/pulsars/", page)
 
     def test_topics_are_explicit_and_multi_label(self):
         article = self.issue()["articles"][0]
-        self.assertEqual(publish.article_topics(article), ("neutron-stars",))
+        self.assertEqual(publish.article_topics(article), ("pulsars", "timing-variability"))
         article["title"] = "Black-hole and neutron-star ringdown in gravitational waves"
-        self.assertEqual(publish.article_topics(article), ("black-holes", "neutron-stars", "gravitational-waves"))
+        article["source"]["title"] = "Scattering around a compact object"
+        self.assertEqual(publish.article_topics(article),
+                         ("black-holes", "neutron-stars", "gravitational-waves", "black-hole-spacetime"))
         article["title"] = "An unusual signal"
         article["source"]["title"] = "A stellar observation"
         self.assertEqual(publish.article_topics(article), ())
         article["source"]["title"] = "White dwarf cooling with Gaia"
         self.assertEqual(publish.article_topics(article), ("white-dwarfs",))
+
+    def test_secondary_topics_require_relevant_evidence_and_object_context(self):
+        article = self.issue()["articles"][0]
+        article["title"] = "Black hole accretion disk and X-ray variability"
+        article["source"]["title"] = "Accretion disk variability in black holes"
+        self.assertEqual(publish.article_topics(article),
+                         ("black-holes", "accretion-disks", "high-energy-emission", "timing-variability"))
+        article["title"] = "White dwarf cooling"
+        article["source"]["title"] = "White dwarf cooling models"
+        self.assertNotIn("neutron-star-interiors", publish.article_topics(article))
+        article["title"] = "Boson star versus black hole waveform"
+        article["source"]["title"] = "Boson-star gravitational-wave signatures"
+        self.assertIn("exotic-compact-objects", publish.article_topics(article))
+        self.assertIn("waveform-modelling", publish.article_topics(article))
+
+    def test_topic_index_groups_primary_and_secondary_and_handles_empty_topic(self):
+        issue = self.issue()
+        page = publish.render_topic_page([issue])
+        self.assertIn("Objects and signals", page)
+        self.assertIn("Research themes", page)
+        self.assertIn("topics/compact-binaries/", page)
+        empty = publish.render_topic_page([issue], "exotic-compact-objects")
+        self.assertIn("No published stories in this topic yet", empty)
 
     def test_topic_badges_follow_titles_before_ingresses_everywhere(self):
         issue = self.issue()
@@ -94,7 +122,7 @@ class DiscoveryTests(unittest.TestCase):
                       source=dict(lead["source"], id="2612.02589", title="Crab Giant Pulses"))
         issue["articles"].append(second)
         badges = publish.topic_badges(lead)
-        for slug in ("black-holes", "neutron-stars", "gravitational-waves"):
+        for slug in ("black-holes", "neutron-stars", "gravitational-waves", "black-hole-spacetime"):
             self.assertIn(f'topics/{slug}/', badges)
         front = publish.render_issue(issue, [])
         self.assertIn(f'</h1>{badges}<p class="leaddeck">', front)

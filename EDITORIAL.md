@@ -1,6 +1,6 @@
 # Editorial approach
 
-The Darkstar is a daily paper about **black holes, neutron stars, white dwarfs, and the instruments and people studying them**. Its comparative advantage is narrow focus, a dated archive, primary-paper links, and multiple levels of explanation. It is AI-assisted and source-audited, not independently reported or human fact-checked.
+The Darkstar is a daily paper about **black holes, neutron stars, white dwarfs, proposed compact-object alternatives, and the instruments and people studying them**. Its comparative advantage is narrow focus, a dated archive, primary-paper links, and multiple levels of explanation. It is AI-assisted and source-audited, not independently reported or human fact-checked.
 
 ## Explicit reader levels
 
@@ -25,7 +25,9 @@ These are editorial principles, not templates or text to imitate.
 
 ## Preventing repetitive editions
 
-The publisher excludes used arXiv IDs and similar paper titles, tracks the recent issue's primary questions through titles and decks, and builds a shortlist across coarse beats: pulsars/magnetars, white dwarfs and their binaries, mergers/gravitational waves, accretion/jets, neutron-star interiors, origins/populations, gravity/horizons, and other compact-object observations. The editor should also vary evidence type—observations, theory, simulations, methods and null results—and story lens. A repeat beat is welcome for a genuinely new result; a weak paper is not welcome merely to fill a category. Article count follows the strength of available research, not a diversity quota.
+Quark/strange stars, boson/Proca stars and gravastars are eligible as explicitly named theoretical subjects. Explain the proposed mechanism and discriminating tests; a model is not a detection. Do not select one solely to balance an edition.
+
+The publisher excludes used arXiv IDs and similar paper titles, tracks the recent issue's primary questions through titles and decks, and builds a shortlist across coarse beats: pulsars/magnetars, white dwarfs and their binaries, speculative compact objects, mergers/gravitational waves, accretion/jets, neutron-star interiors, origins/populations, gravity/horizons, and other compact-object observations. The editor should also vary evidence type—observations, theory, simulations, methods and null results—and story lens. A repeat beat is welcome for a genuinely new result; a weak paper is not welcome merely to fill a category. Article count follows the strength of available research, not a diversity quota.
 
 Useful compact-object lenses include: how a pulse or gravitational wave is extracted from noise; what the neutron-star equation of state can actually constrain; how a telescope or detector's selection bias shapes a population claim; the distinction between a black-hole image, a jet model and a simulation; what a non-detection rules out; and how a team built a method across earlier publications. Every specific claim still needs support in the assigned primary source or verified earlier papers.
 
