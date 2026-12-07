@@ -2,7 +2,7 @@
   "black-holes": {
     "title": "Black holes",
     "dek": "From Michell's dark stars to the evidence for collapsed objects with event horizons.",
-    "updated": "2026-12-05",
+    "updated": "2026-12-07",
     "intro": [
       "A black hole is a region of spacetime bounded by an event horizon: a boundary beyond which signals cannot reach a distant observer. Its surroundings can be spectacularly bright as infalling matter heats up and radiates outside the horizon. Astronomers study black holes through their gravity, the behavior of nearby matter and, in some cases, gravitational waves.",
       "The Darkstar takes its name from John Michell's 'dark stars.' In a paper read in 1783 and published in 1784, he imagined stars whose gravity was so strong that light, treated as particles in Newtonian physics, would fall back rather than escape. Such a star might reveal itself through its gravitational pull on a visible companion. Michell's picture belongs to an earlier theory of light and gravity; Einstein's relativity later gave black holes their modern description as regions bounded by event horizons."
@@ -46,6 +46,23 @@
       }
     ],
     "sections": [
+      {
+        "title": "Another kind of dark star",
+        "paragraphs": [
+          {
+            "text": "The term dark star also has a different modern meaning: a hypothetical early star made largely of ordinary gas, heated by energy from annihilating dark matter. Such an object could shine brightly despite its name. It is not Michell's light-trapping star, nor is it necessarily a black hole or even a compact object.",
+            "sources": [
+              {"label": "Harvard–Smithsonian Center for Astrophysics: Dark Stars", "url": "https://www.cfa.harvard.edu/news/dark-stars"}
+            ]
+          },
+          {
+            "text": "These objects remain speculative. Their formation depends on assumptions about the nature and distribution of dark matter, including whether its particles can annihilate. Simulations by Stacy and colleagues found that stellar interactions could reduce the influence of dark-matter annihilation on the first stars; the outcome depends on the model and further study.",
+            "sources": [
+              {"label": "Stacy et al. (2014), Population III stars and self-annihilating dark matter", "url": "https://doi.org/10.1093/mnras/stu621"}
+            ]
+          }
+        ]
+      },
       {
         "title": "What the observations test",
         "paragraphs": [
