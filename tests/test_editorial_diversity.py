@@ -6,6 +6,11 @@ import publish
 
 
 class EditorialDiversityTests(unittest.TestCase):
+    def setUp(self):
+        self.sleep = patch.object(publish.time, "sleep").start()
+        self.addCleanup(patch.stopall)
+        publish._last_arxiv_api_request = None
+
     def test_white_dwarfs_are_in_scope_without_broadening_to_all_stars(self):
         self.assertTrue(publish.paper_in_scope("White dwarf crystallization", "Gaia observations"))
         self.assertTrue(publish.paper_in_scope("White-dwarf merger", "A compact remnant"))
@@ -35,6 +40,7 @@ class EditorialDiversityTests(unittest.TestCase):
                            '<published>2026-12-06T00:00:00Z</published>'
                            '<author><name>Test Author</name></author></entry>')
         class Response:
+            status_code = 200
             content = ('<feed xmlns="http://www.w3.org/2005/Atom">' + ''.join(entries) + '</feed>').encode()
             def raise_for_status(self):
                 pass
@@ -47,6 +53,7 @@ class EditorialDiversityTests(unittest.TestCase):
 
     def test_optional_stellar_feed_failure_does_not_block_core_feed(self):
         class Response:
+            status_code = 200
             content = ('<feed xmlns="http://www.w3.org/2005/Atom">' + ''.join(
                 f'<entry><id>https://arxiv.org/abs/2612.0000{i}</id><title>{title}</title>'
                 '<summary>A compact object</summary><published>2026-12-06T00:00:00Z</published></entry>'
@@ -54,14 +61,14 @@ class EditorialDiversityTests(unittest.TestCase):
             ) + '</feed>').encode()
             def raise_for_status(self):
                 pass
-        with patch.object(publish.requests, 'get', side_effect=[Response(), requests.Timeout('stellar feed timed out'),
-                                                               requests.Timeout('theory feed timed out')]):
+        with patch.object(publish.requests, 'get', side_effect=[Response()] + [requests.Timeout('feed timed out')] * 6):
             papers = publish.fetch_papers()
         self.assertEqual(len(papers), 3)
 
     def test_explicit_theory_feed_is_optional_and_deduplicated(self):
         def feed(title, ident):
             class Response:
+                status_code = 200
                 content = (f'<feed xmlns="http://www.w3.org/2005/Atom"><entry>'
                            f'<id>https://arxiv.org/abs/{ident}</id><title>{title}</title>'
                            '<summary>Compact-object model</summary></entry></feed>').encode()

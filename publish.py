@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
@@ -162,6 +163,49 @@ def paper_in_scope(title, abstract):
     return False
 
 
+_last_arxiv_api_request = None
+
+
+def arxiv_api_get(params, timeout):
+    """Pace arXiv API requests and retry transient failures without ignoring Retry-After."""
+    global _last_arxiv_api_request
+    for attempt in range(3):
+        if _last_arxiv_api_request is not None:
+            delay = 3.0 - (time.monotonic() - _last_arxiv_api_request)
+            if delay > 0:
+                time.sleep(delay)
+        _last_arxiv_api_request = time.monotonic()
+        try:
+            response = requests.get("https://export.arxiv.org/api/query", params=params,
+                                    headers=HEADERS, timeout=timeout)
+            if response.status_code not in (429, 500, 502, 503, 504):
+                response.raise_for_status()
+                return response
+            response.raise_for_status()
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as exc:
+            response = getattr(exc, "response", None)
+            if response is not None and response.status_code not in (429, 500, 502, 503, 504):
+                raise
+            if attempt == 2:
+                raise
+            delay = 60 * (2 ** attempt)
+            retry_after = response.headers.get("Retry-After") if response is not None else None
+            if retry_after:
+                try:
+                    delay = max(delay, float(retry_after))
+                except ValueError:
+                    try:
+                        from email.utils import parsedate_to_datetime
+                        delay = max(delay, (parsedate_to_datetime(retry_after) - dt.datetime.now(dt.timezone.utc)).total_seconds())
+                    except (TypeError, ValueError, OverflowError):
+                        pass
+            if delay > 600:
+                print(f"arXiv requested a retry after {delay:.0f}s; refusing to retry within this run", file=sys.stderr)
+                raise
+            print(f"arXiv API temporarily unavailable; retrying in {delay:.0f}s ({attempt + 1}/2)", file=sys.stderr)
+            time.sleep(delay)
+
+
 def fetch_papers():
     # Keep the established feed intact; a narrower stellar feed supplements it
     # without letting an optional white-dwarf lookup block the whole edition.
@@ -174,8 +218,7 @@ def fetch_papers():
         params = {"search_query": query, "start": 0, "max_results": maximum,
                   "sortBy": "submittedDate", "sortOrder": "descending"}
         try:
-            response = requests.get("https://export.arxiv.org/api/query", params=params,
-                                    headers=HEADERS, timeout=35 if required else 20)
+            response = arxiv_api_get(params, timeout=35 if required else 20)
             response.raise_for_status()
             feed = ET.fromstring(response.content)
         except (requests.RequestException, ET.ParseError) as exc:
@@ -336,8 +379,7 @@ def enrich_cited_research(papers, has_people):
         if kind != "analysis" or not ids:
             continue
         try:
-            response = requests.get("https://export.arxiv.org/api/query", params={"id_list": ",".join(ids[:30])},
-                                    headers=HEADERS, timeout=20)
+            response = arxiv_api_get({"id_list": ",".join(ids[:30])}, timeout=20)
             response.raise_for_status()
             root = ET.fromstring(response.content)
             records = []
