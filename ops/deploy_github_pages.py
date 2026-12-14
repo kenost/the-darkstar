@@ -47,7 +47,9 @@ def main():
         run("git", "checkout", "-B", "main", "origin/main", cwd=checkout)
     else:
         run("git", "checkout", "-B", "main", cwd=checkout)
-    run("rsync", "-a", "--delete", "--exclude=.git", f"{SITE}/", f"{checkout}/")
+    # GitHub Pages manages CNAME on the publication branch when a custom domain
+    # is configured. Preserve it across complete site mirrors and scheduled runs.
+    run("rsync", "-a", "--delete", "--exclude=.git", "--exclude=/CNAME", f"{SITE}/", f"{checkout}/")
     run("git", "add", "-A", cwd=checkout)
     changed = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=checkout).returncode
     if changed == 0:
