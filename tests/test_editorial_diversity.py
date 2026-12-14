@@ -95,7 +95,7 @@ class EditorialDiversityTests(unittest.TestCase):
                     ("lead", "accessible", "analysis", "accessible", "people")]
         publish.limit_optional_visuals(articles)
         self.assertEqual([a["visual"] is not None for a in articles],
-                         [False, True, True, False, False])
+                         [True, True, False, False, False])
 
     def test_shortlist_keeps_distinct_beat_among_many_pulsar_papers(self):
         pulsars = [{"id": str(i), "title": f"Pulsar topic{chr(97 + i // 26)}{chr(97 + i % 26)}",

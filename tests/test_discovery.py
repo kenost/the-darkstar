@@ -50,6 +50,18 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIn('assets/social-default.png', page)
         self.assertNotIn('og:image" content="' + publish.CANONICAL_BASE + 'assets/diagram.svg', page)
 
+    def test_lead_story_can_have_an_explanatory_visual(self):
+        issue = self.issue()
+        issue["articles"][0]["visual"] = {
+            "type": "illustration", "prompt": "Conceptual pulsar emission geometry",
+            "caption": "Illustrative geometry, not an observation.",
+            "alt": "Pulsar with a light cylinder and current sheet.",
+        }
+        issue["articles"][0]["visual_name"] = "pulsar-emission-regions.svg"
+        page = publish.render_story(issue, 0)
+        self.assertIn('assets/pulsar-emission-regions.svg', page)
+        self.assertIn('Illustrative geometry, not an observation.', page)
+
     def test_rebuild_creates_story_sitemap_feed_and_only_allowed_support_files(self):
         issue = self.issue()
         with tempfile.TemporaryDirectory() as directory:
@@ -75,6 +87,7 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertTrue((Path(directory) / "guides" / "gravitational-waves" / "index.html").is_file())
                 self.assertTrue((Path(directory) / "assets" / "guides" / "black-hole-geometry.svg").is_file())
                 self.assertTrue((Path(directory) / "assets" / "guides" / "gravitational-wave-chirp.svg").is_file())
+                self.assertTrue((Path(directory) / "assets" / "pulsar-emission-regions.svg").is_file())
                 self.assertIn("The first paragraph.", (Path(directory) / "index.html").read_text())
                 self.assertNotIn("#story-0", (Path(directory) / "index.html").read_text().split('class="leadgrid"')[1].split('</div>')[0])
 
