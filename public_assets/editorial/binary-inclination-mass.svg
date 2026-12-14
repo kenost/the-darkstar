@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+<title id="title">Inclination and the mass of an unseen companion</title>
+<desc id="desc">Two conceptual projected relative orbits show a red giant held fixed for illustration and an unseen companion. The left orbit appears almost edge-on, the right is more inclined toward a face-on view. The companion symbols are identical and do not show physical sizes.</desc>
+<rect width="1200" height="620" fill="#f1eee5"/>
+<path d="M600 45 V575" stroke="#c6c8c0" stroke-width="3"/>
+<!-- Orbital ellipses are stylized sky-plane projections, not fitted astrometry. -->
+<ellipse cx="300" cy="310" rx="210" ry="26" fill="none" stroke="#68808a" stroke-width="5" stroke-dasharray="15 12"/>
+<ellipse cx="900" cy="310" rx="210" ry="133" fill="none" stroke="#68808a" stroke-width="5" stroke-dasharray="15 12"/>
+<!-- The symbols depict object identities, not relative stellar sizes or masses. -->
+<circle cx="300" cy="310" r="41" fill="#bb6548" stroke="#7c4437" stroke-width="5"/>
+<path d="M277 301 Q300 285 321 297" fill="none" stroke="#e9b898" stroke-width="5" stroke-linecap="round"/>
+<circle cx="423" cy="331" r="17" fill="#f1eee5" stroke="#263e4d" stroke-width="6"/>
+<circle cx="900" cy="310" r="41" fill="#bb6548" stroke="#7c4437" stroke-width="5"/>
+<path d="M877 301 Q900 285 921 297" fill="none" stroke="#e9b898" stroke-width="5" stroke-linecap="round"/>
+<circle cx="1023" cy="418" r="17" fill="#f1eee5" stroke="#263e4d" stroke-width="6"/>
+</svg>
