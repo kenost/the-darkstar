@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 ISSUES = ROOT / "issues"
 SITE = ROOT / "site"
 GUIDES = json.loads((ROOT / "guides.json").read_text(encoding="utf-8"))
-CANONICAL_BASE = "https://kenost.github.io/the-darkstar/"
+CANONICAL_BASE = "https://thedarkstar.org/"
 STYLE_VERSION = hashlib.sha256((ROOT / "public_assets/style.css").read_bytes()).hexdigest()[:10]
 FEED_URL = CANONICAL_BASE + "feed.xml"
 FOLLOW_URL = "https://follow.it/feeds?enter-website=" + CANONICAL_BASE
