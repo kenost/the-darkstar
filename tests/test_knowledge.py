@@ -29,3 +29,17 @@ class KnowledgeTests(unittest.TestCase):
         entry = {'title':'Test','description':'Test','updated':'2026-12-17','aliases':['TEST'],'sections':[{'title':'One','paragraphs':['Text']}], 'sources':[{'title':'Unsafe','url':'javascript:alert(1)'}]}
         with self.assertRaises(ValueError):
             publish.validate_knowledge_entry('test', entry)
+
+    def test_archived_knowledge_is_in_sitemap_and_rss(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        entry = {'title':'An instrument','description':'How it works.','updated':'2026-12-17','aliases':['TESTOBS'], 'sections':[{'title':'Instrument','paragraphs':['An instrument.']}], 'sources':[{'title':'NASA','url':'https://science.nasa.gov/a'}]}
+        article = {'kind':'lead','title':'Lead','deck':'Deck','body':'Text','source':{'id':'2612.11111','title':'Paper','url':'https://arxiv.org/abs/2612.11111','authors':['A'],'published':'2026-12-17'}}
+        issue = {'date':'2026-12-17','generated_at':'2026-12-17T00:00:00+00:00','cover_name':'cover.png','articles':[article], 'knowledge_entry':{'slug':'test-instrument','entry':entry}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(publish,'SITE',Path(tmp)), patch.dict(publish.KNOWLEDGE, {}, clear=False):
+            publish.rebuild_site([issue])
+            self.assertTrue((Path(tmp)/'knowledge/test-instrument/index.html').is_file())
+            self.assertIn('knowledge/test-instrument/', (Path(tmp)/'sitemap.xml').read_text())
+            self.assertIn('knowledge/test-instrument/', (Path(tmp)/'feed.xml').read_text())
+            self.assertIn('knowledge/test-instrument/', (Path(tmp)/'issues/2026-12-17/index.html').read_text())
