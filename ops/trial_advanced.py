@@ -27,11 +27,18 @@ def trial_paper(issue, index):
                                capture_output=True, timeout=25, check=True).stdout.decode(errors="replace")
     abstract = re.search(r"(?ims)^\s*ABSTRACT\s*$\s*(.*?)^\s*1\.?\s+Introduction\b", extracted)
     if not abstract:
-        raise ValueError("Could not identify the source abstract")
+        response = requests.get(f'https://arxiv.org/abs/{source["id"]}', headers=publish.HEADERS, timeout=30)
+        response.raise_for_status()
+        abstract = re.search(r'<blockquote[^>]*class="abstract[^" ]*"[^>]*>\s*(?:<span[^>]*>.*?</span>)?\s*(.*?)</blockquote>', response.text, re.S | re.I)
+        if not abstract:
+            raise ValueError("Could not identify the source abstract in PDF or arXiv page")
+        abstract_text = publish.clean(re.sub(r"<[^>]+>", " ", abstract.group(1)))
+    else:
+        abstract_text = publish.clean(abstract.group(1))
     bibliography_ids = publish.bibliography_arxiv_ids(extracted, source["id"])
     cited = [record for record in article.get("supporting_sources", [])
              if record["id"] in bibliography_ids]
-    return {**source, "abstract": publish.clean(abstract.group(1)),
+    return {**source, "abstract": abstract_text,
             "fulltext_excerpt": publish.paper_evidence_excerpt(extracted),
             "bibliography_ids": bibliography_ids, "cited_research": cited}
 

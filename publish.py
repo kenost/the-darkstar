@@ -496,11 +496,11 @@ def result_passages(extracted, budget=6000):
 
 def paper_evidence_excerpt(extracted):
     """Bound the paper packet while retaining novelty, central results and limitations."""
-    intro = re.search(r"(?im)^\s*1\.?\s+Introduction\b", extracted)
-    conclusion = list(re.finditer(r"(?im)^\s*(?:\d+\.?\s+)?(?:Conclusions?|Summary and conclusions)\s*$", extracted))
+    intro = re.search(r"(?im)^\s*(?:1|I)\.?\s+Introduction\b", extracted)
+    conclusion = list(re.finditer(r"(?im)^\s*(?:(?:\d+|[IVX]+)\.?\s+)?(?:Conclusions?|Summary and conclusions)\s*$", extracted))
     first = extracted[intro.end():intro.end() + 5500] if intro else extracted[:5500]
     last = extracted[conclusion[-1].end():conclusion[-1].end() + 3000] if conclusion else ""
-    methods = re.search(r"(?im)^\s*\d+(?:\.\d+)*\.?\s+(?:Methods?|Methodology|Model|Simulations?)\s*$", extracted)
+    methods = re.search(r"(?im)^\s*(?:\d+(?:\.\d+)*|[IVX]+)\.?\s+(?:Methods?|Methodology|Model|Simulations?)\s*$", extracted)
     method_text = clean(extracted[methods.end():methods.end() + 2600]) if methods else ""
     return ("INTRODUCTION EXCERPT: " + clean(first)[:5500] + "\nMETHODS EXCERPT: " + method_text +
             "\nSELECTED RESULTS AND DISCUSSION (source passages; check full paper for context): " +
