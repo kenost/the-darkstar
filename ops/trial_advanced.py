@@ -29,7 +29,7 @@ def trial_paper(issue, index):
     if not abstract:
         response = requests.get(f'https://arxiv.org/abs/{source["id"]}', headers=publish.HEADERS, timeout=30)
         response.raise_for_status()
-        abstract = re.search(r'<blockquote[^>]*class="abstract[^" ]*"[^>]*>\s*(?:<span[^>]*>.*?</span>)?\s*(.*?)</blockquote>', response.text, re.S | re.I)
+        abstract = re.search(r'<blockquote[^>]*class="abstract[^"]*"[^>]*>\s*(?:<span[^>]*>.*?</span>)?\s*(.*?)</blockquote>', response.text, re.S | re.I)
         if not abstract:
             raise ValueError("Could not identify the source abstract in PDF or arXiv page")
         abstract_text = publish.clean(re.sub(r"<[^>]+>", " ", abstract.group(1)))

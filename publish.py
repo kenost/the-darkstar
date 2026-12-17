@@ -502,9 +502,14 @@ def paper_evidence_excerpt(extracted):
     last = extracted[conclusion[-1].end():conclusion[-1].end() + 3000] if conclusion else ""
     methods = re.search(r"(?im)^\s*(?:\d+(?:\.\d+)*|[IVX]+)\.?\s+(?:Methods?|Methodology|Model|Simulations?)\s*$", extracted)
     method_text = clean(extracted[methods.end():methods.end() + 2600]) if methods else ""
+    # Supply the bounded body, not only scoring-selected snippets: omissions in
+    # those snippets previously hid key assumptions from the reviewer.
+    body = re.split(r"(?im)^\s*(?:(?:\d+|[IVX]+)\.?\s+)?(?:references|bibliography)\s*$", extracted, maxsplit=1)[0]
+    if len(body) > 80000:
+        body = body[:40000] + "\n[... source text omitted ...]\n" + body[-40000:]
     return ("INTRODUCTION EXCERPT: " + clean(first)[:5500] + "\nMETHODS EXCERPT: " + method_text +
             "\nSELECTED RESULTS AND DISCUSSION (source passages; check full paper for context): " +
-            result_passages(extracted) + "\nCONCLUSION EXCERPT: " + clean(last)[:3000])
+            result_passages(extracted) + "\nCONCLUSION EXCERPT: " + clean(last)[:3000] + "\nBOUNDED ORIGINAL TEXT: " + clean(body))
 
 
 def enrich_with_fulltext(papers):
