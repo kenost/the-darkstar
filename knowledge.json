@@ -1,0 +1,25 @@
+{
+  "gaia": {
+    "title": "Gaia: measuring a moving sky",
+    "description": "How ESA's Gaia mission measures stellar positions and motions, and how its data are made useful for research.",
+    "updated": "2026-12-17",
+    "aliases": ["Gaia"],
+    "sections": [
+      {"title": "A changing point of view", "paragraphs": ["Gaia is an astronomical observatory operated by the European Space Agency. By measuring positions repeatedly, it can trace how stars appear to move across the sky. A small annual shift called parallax also helps estimate distances: the viewing direction changes as the observatory travels with Earth around the Sun.", "The measurements are not a direct photograph of the Galaxy from outside it. Distances and motions are inferred from observations with uncertainties, and the usefulness of an individual measurement depends on the source and the analysis."]},
+      {"title": "From spacecraft to catalogue", "paragraphs": ["The Gaia mission paper describes a change during development from an original interferometric concept to direct imaging. Spacecraft construction was approved in 2006; European industry built the spacecraft and payload. Gaia launched on 19 December 2013 and arrived near the Sun–Earth system's second Lagrange point a few weeks later.", "Turning repeated observations into a usable catalogue is a collaboration in its own right. The international Gaia Data Processing and Analysis Consortium, selected in 2007, brings together scientific expertise for data processing. Published catalogues and their documentation explain what measurements are available and the conditions under which they should be used."]},
+      {"title": "Why compact-object researchers use it", "paragraphs": ["An apparently single star can wobble because it orbits an unseen companion. Gaia's repeated astrometry can help measure that motion, while spectra and other observations may constrain the orbit and the visible star. The resulting evidence can indicate a massive dark companion, although an orbit alone need not reveal its nature."]}
+    ],
+    "sources": [{"title":"The Gaia mission — Gaia Collaboration (2016)","url":"https://arxiv.org/abs/1609.04153"},{"title":"Gaia — NASA Science mission overview","url":"https://science.nasa.gov/mission/gaia/"},{"title":"Gaia — ESA science portal and data documentation","url":"https://www.cosmos.esa.int/web/gaia"}]
+  },
+  "regge-wheeler-zerilli": {
+    "title": "Regge–Wheeler–Zerilli: waves around a black hole",
+    "description": "A perturbative framework for describing gravitational disturbances of a non-rotating black hole.",
+    "updated": "2026-12-17",
+    "aliases": ["Regge–Wheeler–Zerilli", "Regge-Wheeler-Zerilli"],
+    "sections": [
+      {"title":"A simpler starting point", "paragraphs":["To study a small disturbance around a non-rotating black hole, physicists can begin with Schwarzschild spacetime and treat the change to its geometry as a perturbation. Decomposing that disturbance into angular modes turns a complicated geometric problem into more manageable equations.", "The Regge–Wheeler and Zerilli equations describe odd- and even-parity sectors, respectively. In a gauge-invariant formulation, suitable scalar functions obey one-dimensional wave equations and can be used to calculate gravitational radiation at great distances and through the horizon."]},
+      {"title":"What the framework does and does not say", "paragraphs":["A coordinate change can make the same spacetime look different, so a useful physical result should not depend on that choice. Gauge-invariant quantities help separate the disturbance from that coordinate freedom.", "The perturbative description starts from a Schwarzschild background and assumes the relevant disturbance is small. It is not by itself a complete simulation of a strongly nonlinear merger or a general description of a rotating black hole. Researchers may also use related mathematical tools for extracting waveforms in numerical calculations; the details and approximations depend on the application."]}
+    ],
+    "sources": [{"title":"Martel and Poisson: Gravitational perturbations of the Schwarzschild spacetime (2005)","url":"https://arxiv.org/abs/gr-qc/0502028"}]
+  }
+}

@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent
 ISSUES = ROOT / "issues"
 SITE = ROOT / "site"
 GUIDES = json.loads((ROOT / "guides.json").read_text(encoding="utf-8"))
+KNOWLEDGE = json.loads((ROOT / "knowledge.json").read_text(encoding="utf-8"))
 CANONICAL_BASE = "https://thedarkstar.org/"
 STYLE_VERSION = hashlib.sha256((ROOT / "public_assets/style.css").read_bytes()).hexdigest()[:10]
 FEED_URL = CANONICAL_BASE + "feed.xml"
@@ -1147,7 +1148,7 @@ def render_story(issue, index, issues=None):
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9df">{story_head(issue, index)}<link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><title>{esc(article["title"])} — The Darkstar</title><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{prefix}style.css?v={STYLE_VERSION}"><script src="{prefix}theme.js" defer></script></head><body>
 <div class="topline"><span>Independent research newspaper</span><span>Compact objects · Signals · Their researchers</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
 <header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header>
-<div class="editionbar"><span>{esc(date)}</span><span>OPEN ACCESS STORY</span></div><nav><a href="{esc(edition_url)}">Full edition</a><a href="{esc(CANONICAL_BASE)}topics/">Topics</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
+<div class="editionbar"><span>{esc(date)}</span><span>OPEN ACCESS STORY</span></div><nav><a href="{esc(edition_url)}">Full edition</a><a href="{esc(CANONICAL_BASE)}topics/">Topics</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(CANONICAL_BASE)}knowledge/">Library</a><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
 <main class="single-story"><p class="story-breadcrumb"><a href="{esc(edition_url)}">← {esc(date)} edition</a></p>{article_html(article, date, index, prefix, heading_level=1)}{related_box}<div class="story-neighbours">{''.join(neighbours)}</div></main>
 <footer><strong>THE DARKSTAR</strong><span>AI-assisted reporting on research preprints; consult the original paper for the full evidence.</span><a href="{esc(edition_url)}">Full edition ↑</a></footer></body></html>'''
 
@@ -1174,7 +1175,10 @@ def article_html(article, issue_date, index, prefix="", heading_level=2):
                       f'<figcaption>{esc(equation["explanation"])}</figcaption></figure>')
             paragraphs.insert(equation["after_paragraph"] + 1, figure)
     source = article["source"]
-    background_links = "".join(f'<a href="{esc(CANONICAL_BASE)}guides/{slug}/">'
+    background_links = "".join(f'<a href="{esc(CANONICAL_BASE)}knowledge/{slug}/">Background: {esc(entry["title"])} →</a>'
+                               for slug, entry in KNOWLEDGE.items()
+                               if any(re.search(r"(?<![\w])" + re.escape(alias) + r"(?![\w])", article.get("title", "") + " " + article.get("body", ""), re.I) for alias in entry["aliases"]))
+    background_links += "".join(f'<a href="{esc(CANONICAL_BASE)}guides/{slug}/">'
                                f'Background: {esc(GUIDES[slug]["title"])} →</a>'
                                for slug in article_guides(article))
     background_box = (f'<div class="guide-links"><strong>New to this subject?</strong>{background_links}</div>'
@@ -1218,7 +1222,7 @@ def render_issue(issue, previous, prefix=""):
     cover_url = CANONICAL_BASE + "assets/" + issue.get("cover_name", date + "-cover.png")
     archive = [(date, issue)] + [(x["date"], x) for x in previous]
     archive_links = "".join(f'<li><a href="{prefix}issues/{esc(d)}/">{esc(d)} <span>{esc(x["articles"][0]["title"])}</span></a></li>' for d, x in archive[:30])
-    nav = f'<nav><a href="#today">Today’s edition</a><a href="#stories">Stories</a><a href="{prefix}topics/">Topics</a><a href="{prefix}guides/">Guides</a><a href="#archive">Archive</a><a href="#follow">Follow</a><a href="#about">About</a></nav>'
+    nav = f'<nav><a href="#today">Today’s edition</a><a href="#stories">Stories</a><a href="{prefix}topics/">Topics</a><a href="{prefix}guides/">Guides</a><a href="{prefix}knowledge/">Library</a><a href="#archive">Archive</a><a href="#follow">Follow</a><a href="#about">About</a></nav>'
     def teaser(a, index):
         label = {"accessible": "The explainer", "analysis": "Deep field", "people": "Research people"}[a["kind"]]
         if a.get("audience") == "advanced":
@@ -1274,7 +1278,7 @@ def render_topic_page(issues, slug=None):
                'Reports here will follow their physical predictions and observational tests.</p>'
                if slug == "exotic-compact-objects" else '')
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(url)}"><title>{esc(title)} — The Darkstar</title><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{esc(CANONICAL_BASE)}style.css?v={STYLE_VERSION}"><script src="{esc(CANONICAL_BASE)}theme.js" defer></script></head><body>
-<div class="topline"><span>Independent research newspaper</span><span>Compact objects · Signals · Their researchers</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
+<div class="topline"><span>Independent research newspaper</span><span>Compact objects · Signals · Their researchers</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(CANONICAL_BASE)}knowledge/">Library</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>
 <main class="topic-page"><div class="eyebrow">THE OBSERVATORY ARCHIVE</div><h1>{esc(title)}</h1><p>Explore the research questions behind our reports. Topics use explicit article and source-paper title evidence; a story may appear under more than one subject and research theme.</p>{context}{cards}{listing}</main><footer><strong>THE DARKSTAR</strong><span>AI-assisted reporting on research preprints; consult the original paper for the full evidence.</span><a href="{esc(CANONICAL_BASE)}">Latest issue ↑</a></footer></body></html>'''
 
 
@@ -1285,8 +1289,22 @@ def guide_shell(title, description, url, body, updated=None):
         structured["dateModified"] = updated
     json_ld = json.dumps(structured, ensure_ascii=False).replace("<", "\\u003c")
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(url)}"><meta property="og:type" content="website"><meta property="og:title" content="{esc(title)} — The Darkstar"><meta property="og:description" content="{esc(description)}"><meta property="og:url" content="{esc(url)}"><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{esc(FEED_URL)}"><title>{esc(title)} — The Darkstar</title><script type="application/ld+json">{json_ld}</script><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{esc(CANONICAL_BASE)}style.css?v={STYLE_VERSION}"><script src="{esc(CANONICAL_BASE)}theme.js" defer></script></head><body>
-<div class="topline"><span>Independent research newspaper</span><span>Compact objects · Signals · Their researchers</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>{body}
+<div class="topline"><span>Independent research newspaper</span><span>Compact objects · Signals · Their researchers</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div><header class="masthead"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header><nav><a href="{esc(CANONICAL_BASE)}">Latest issue</a><a href="{esc(CANONICAL_BASE)}topics/">All stories</a><a href="{esc(CANONICAL_BASE)}guides/">Guides</a><a href="{esc(CANONICAL_BASE)}knowledge/">Library</a><a href="{esc(FEED_URL)}">RSS feed</a></nav>{body}
 <footer><strong>THE DARKSTAR</strong><span>Research history and primary papers; distinguish prediction from observation.</span><a href="{esc(CANONICAL_BASE)}">Latest issue ↑</a></footer></body></html>'''
+
+
+def render_knowledge(slug=None):
+    if slug is None:
+        cards = "".join(f'<a href="{esc(CANONICAL_BASE)}knowledge/{esc(key)}/"><strong>{esc(item["title"])}</strong><span>{esc(item["description"])}</span></a>' for key, item in KNOWLEDGE.items())
+        body = f'<main class="guide-index"><h1>Research knowledge library</h1><p>Background on the instruments and concepts behind our reporting.</p><div class="guide-cards">{cards}</div></main>'
+        return guide_shell("Research knowledge library", "Explanations of the tools and concepts behind compact-object research.", CANONICAL_BASE + "knowledge/", body)
+    if slug not in KNOWLEDGE or not re.fullmatch(r"[a-z0-9-]+", slug):
+        raise ValueError("Invalid knowledge entry")
+    entry = KNOWLEDGE[slug]
+    sections = "".join(f'<section><h2>{esc(section["title"])}</h2>' + "".join(f'<p>{esc(p)}</p>' for p in section["paragraphs"]) + '</section>' for section in entry["sections"])
+    sources = "".join(f'<li><a href="{esc(source["url"])}" rel="noopener noreferrer">{esc(source["title"])}</a></li>' for source in entry["sources"] if urlparse(source["url"]).scheme == "https")
+    body = f'<main class="guide-page"><p><a href="{esc(CANONICAL_BASE)}knowledge/">← Knowledge library</a></p><h1>{esc(entry["title"])}</h1><p class="guide-dek">{esc(entry["description"])}</p>{sections}<section><h2>Sources</h2><ul>{sources}</ul></section></main>'
+    return guide_shell(entry["title"], entry["description"], CANONICAL_BASE + "knowledge/" + slug + "/", body, entry["updated"])
 
 
 def render_guides_index():
@@ -1398,6 +1416,9 @@ def write_sitemap(issues):
         add(CANONICAL_BASE + "topics/", issues[0].get("generated_at", issues[0]["date"]))
         for slug, _, _ in TOPICS:
             add(CANONICAL_BASE + f"topics/{slug}/", issues[0].get("generated_at", issues[0]["date"]))
+    add(CANONICAL_BASE + "knowledge/", max(g["updated"] for g in KNOWLEDGE.values()))
+    for slug, entry in KNOWLEDGE.items():
+        add(CANONICAL_BASE + f"knowledge/{slug}/", entry["updated"])
     add(CANONICAL_BASE + "guides/", max(g["updated"] for g in GUIDES.values()))
     for slug, guide in GUIDES.items():
         add(CANONICAL_BASE + f"guides/{slug}/", guide["updated"])
@@ -1444,6 +1465,13 @@ def rebuild_site(issues):
         directory = topics / slug
         directory.mkdir(exist_ok=True)
         (directory / "index.html").write_text(render_topic_page(issues, slug))
+    knowledge = SITE / "knowledge"
+    knowledge.mkdir(exist_ok=True)
+    (knowledge / "index.html").write_text(render_knowledge())
+    for slug in KNOWLEDGE:
+        directory = knowledge / slug
+        directory.mkdir(exist_ok=True)
+        (directory / "index.html").write_text(render_knowledge(slug))
     guides = SITE / "guides"
     guides.mkdir(exist_ok=True)
     (guides / "index.html").write_text(render_guides_index())

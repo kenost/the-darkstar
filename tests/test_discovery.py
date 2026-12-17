@@ -70,7 +70,8 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertTrue((Path(directory) / publish.story_path(issue, 0) / "index.html").is_file())
                 sitemap = ET.parse(Path(directory) / "sitemap.xml")
                 urls = [x.text for x in sitemap.getroot().iter() if x.tag.endswith("loc")]
-                self.assertEqual(len(urls), 26)
+                self.assertEqual(len(urls), 26 + 1 + len(publish.KNOWLEDGE))
+        self.assertIn("https://thedarkstar.org/knowledge/gaia/", urls)
                 self.assertIn(publish.story_url(issue, 0), urls)
                 self.assertIn(publish.CANONICAL_BASE + "topics/black-holes/", urls)
                 self.assertIn(publish.CANONICAL_BASE + "topics/white-dwarfs/", urls)
