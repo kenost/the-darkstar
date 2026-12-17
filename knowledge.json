@@ -71,7 +71,7 @@
         "title": "What the framework does and does not say",
         "paragraphs": [
           "A coordinate change can make the same spacetime look different, so a useful physical result should not depend on that choice. In the formulation described by Martel and Poisson, the master functions are invariant under perturbative gauge transformations; the formalism is also covariant under transformations of the two nonangular coordinates.",
-          "The perturbative description starts from a Schwarzschild background and assumes the relevant disturbance is small. It is not by itself a complete simulation of a strongly nonlinear merger or a general description of a rotating black hole. Researchers may also use related mathematical tools for extracting waveforms in numerical calculations; the details and approximations depend on the application."
+          "The perturbative description starts from a Schwarzschild background and assumes the relevant disturbance is small. It is not by itself a complete simulation of a strongly nonlinear merger or a general description of a rotating black hole. In one numerical study of black hole–neutron star binaries, researchers used the Regge–Wheeler–Zerilli formalism to extract gravitational-wave strain; the details and approximations depend on the application."
         ]
       }
     ],
@@ -79,6 +79,10 @@
       {
         "title": "Martel and Poisson: Gravitational perturbations of the Schwarzschild spacetime (2005)",
         "url": "https://arxiv.org/abs/gr-qc/0502028"
+      },
+      {
+        "title": "Martineau et al.: Long, high-accuracy SpEC waveforms for black hole–neutron star binaries (2026)",
+        "url": "https://arxiv.org/abs/2612.26964"
       }
     ]
   }
