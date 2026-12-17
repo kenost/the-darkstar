@@ -500,7 +500,9 @@ def paper_evidence_excerpt(extracted):
     conclusion = list(re.finditer(r"(?im)^\s*(?:\d+\.?\s+)?(?:Conclusions?|Summary and conclusions)\s*$", extracted))
     first = extracted[intro.end():intro.end() + 5500] if intro else extracted[:5500]
     last = extracted[conclusion[-1].end():conclusion[-1].end() + 3000] if conclusion else ""
-    return ("INTRODUCTION EXCERPT: " + clean(first)[:5500] +
+    methods = re.search(r"(?im)^\s*\d+(?:\.\d+)*\.?\s+(?:Methods?|Methodology|Model|Simulations?)\s*$", extracted)
+    method_text = clean(extracted[methods.end():methods.end() + 2600]) if methods else ""
+    return ("INTRODUCTION EXCERPT: " + clean(first)[:5500] + "\nMETHODS EXCERPT: " + method_text +
             "\nSELECTED RESULTS AND DISCUSSION (source passages; check full paper for context): " +
             result_passages(extracted) + "\nCONCLUSION EXCERPT: " + clean(last)[:3000])
 
@@ -508,7 +510,7 @@ def paper_evidence_excerpt(extracted):
 def enrich_with_fulltext(papers):
     """Read bounded excerpts of the original papers for explanatory depth."""
     if not shutil.which("pdftotext"):
-        return papers
+        raise RuntimeError("pdftotext is required for source verification; publication stopped")
     for paper in papers:
         try:
             response = requests.get(f"https://arxiv.org/pdf/{paper['id']}", headers=HEADERS, timeout=30)
@@ -527,6 +529,9 @@ def enrich_with_fulltext(papers):
             paper["fulltext_excerpt"] = paper_evidence_excerpt(extracted)
         except (requests.RequestException, subprocess.SubprocessError, OSError):
             paper["fulltext_excerpt"] = ""
+    for paper in papers:
+        if len(clean(paper.get("fulltext_excerpt", ""))) < 500:
+            raise RuntimeError(f"Insufficient original-paper evidence for {paper['id']}; publication stopped")
     return papers
 
 
@@ -657,6 +662,8 @@ def draft_articles(papers, previous, has_people=True, revision_articles=None, re
     prompt = f"""You are the careful science editor of The Darkstar, a traditional daily newspaper about compact objects: black holes, neutron stars, white dwarfs and explicitly named speculative alternatives.
 Write exactly {len(papers)} ORIGINAL articles, one for each input paper, in paper order. Assigned article types in order: {json.dumps(kinds)}. Lead = intermediate research explainer, 450-650 words. Accessible = foundations-level lay-reader explainer, 250-400 words. Analysis = ADVANCED research briefing for readers familiar with compact-object physics, 350-550 words. {profile_brief}
 
+Write consequential conditions into the sentence that makes the claim rather than accumulating caveats. Use precise verbs such as observed, simulated, estimated or calculated. Do not dilute accurate findings with unnecessary hedges or irrelevant qualifications.
+
 This is explanatory science journalism, not a rewritten abstract. Open with the physical question or tension. Build the causal mechanism in intelligible steps, explain what measurement or model can and cannot tell us, and connect the result to the larger scientific puzzle. Use a clear analogy only when it illuminates the physics, and mark where the analogy breaks. Show the scientist's reasoning, not a list of impressive-sounding results. Vary story structure across the edition. Avoid formulaic 'a new study has...' openings and empty hype.
 
 Choose a specific editorial lens for each story from what its source supports: the measurement that changed an inference, a method and what it unlocks, a competing explanation, a physical mechanism, a useful null result, an instrument's limits, or the team's documented research path. Not every paper is a discovery. Do not force a controversy, quote, historical anecdote, or cross-paper comparison that the supplied evidence cannot support. Give neighboring stories different openings and explanatory paths. If a subject recurs from a recent issue, state the genuinely new question or evidence rather than re-explaining the same finding.
@@ -730,6 +737,8 @@ def audit_articles(articles, papers, image_caption, retry_hint=None):
     sources = [{k: p.get(k, "") for k in ("id", "title", "abstract", "authors", "fulltext_excerpt", "frontmatter_excerpt", "team_history", "individual_history", "cited_research", "institutional_profiles")} for p in papers]
     prompt = ("Act as a strict astrophysics fact-checker. For each draft, compare EVERY specific number, "
               "name, method, result, mechanism and inference against ONLY its assigned source material. "
+              "Identify the source passage behind each central claim, including its material assumptions: source population, selection, observation dates, model, simulation settings, comparator and uncertainty where relevant. Check whether observations distinguish alternative explanations; test what statistics and mode-by-mode comparisons actually establish; and identify omitted physics that changes the conclusion. "
+              "State only consequential qualifications naturally in the claim; avoid defensive caveat lists, unnecessary limitations, and repeated hedge words. Use precise verbs observed, calculated, simulated or estimated. Request targeted rewrites where necessary. "
               "For the people profile, check affiliations against first-page text and all career/prior-work claims "
               "against team_history, individual_history and institutional_profiles; remove invented degrees, appointments or personal roles. Cite any used institutional page in profile_source_urls. Require most of its body to be "
               "about the researchers' documented prior work and collaboration, not current-paper findings. "
@@ -751,7 +760,7 @@ def audit_articles(articles, papers, image_caption, retry_hint=None):
               "supports the repair. Otherwise set revision_requests to []. Never approve unsupported claims "
               "merely to avoid a retry. Return JSON object with articles array; each object has "
               "kind,title,deck,body,source_ids,supporting_source_ids,profile_source_urls,visual,equations, plus image_caption "
-              "string and revision_requests array. "
+              "string and revision_requests array. Also return evidence_refs: one object per article with article_index (zero-based integer), and quote: an exact contiguous excerpt of at least 20 characters copied from that article's supplied fulltext_excerpt supporting its central result. Never fabricate a quote; request revision if no adequate evidence is supplied. "
               "Sources: " + json.dumps(sources, ensure_ascii=False) + " Drafts: " +
               json.dumps(submitted, ensure_ascii=False) + " Cover caption: " + image_caption)
     if retry_hint:
@@ -763,6 +772,19 @@ def audit_articles(articles, papers, image_caption, retry_hint=None):
         raise ValueError("Fact check returned invalid revision requests")
     if revision_requests:
         raise ReviewNeedsRevision("; ".join(clean(x) for x in revision_requests)[:1500])
+    refs = audited_data.get("evidence_refs")
+    if not isinstance(refs, list):
+        raise ValueError("Fact check omitted source evidence")
+    covered = set()
+    for ref in refs:
+        if not isinstance(ref, dict) or type(ref.get("article_index")) is not int or not isinstance(ref.get("quote"), str):
+            raise ValueError("Invalid source evidence reference")
+        idx, quote = ref["article_index"], clean(ref["quote"])
+        if idx < 0 or idx >= len(papers) or len(quote) < 20 or quote not in clean(papers[idx].get("fulltext_excerpt", "")):
+            raise ValueError("Source evidence quote not found in assigned paper")
+        covered.add(idx)
+    if covered != set(range(len(papers))):
+        raise ValueError("Fact check omitted article source evidence")
     audited = audited_data["articles"]
     if len(audited) != len(papers):
         raise ValueError("Fact check returned incomplete edition")

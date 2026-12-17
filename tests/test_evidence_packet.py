@@ -21,3 +21,24 @@ class EvidencePacketTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class EvidenceGateTests(unittest.TestCase):
+    def test_missing_pdf_extractor_stops_publication(self):
+        from unittest.mock import patch
+        with patch.object(publish.shutil, 'which', return_value=None):
+            with self.assertRaisesRegex(RuntimeError, 'required for source verification'):
+                publish.enrich_with_fulltext([{'id': '1234.56789'}])
+
+    def test_methods_section_included(self):
+        text = '1 Introduction\nContext.\n2 Methods\nThe experiment excludes nine pulsars and refits the slope.\n3 Results\nThe results are described.\n4 Conclusion\nDone.'
+        self.assertIn('excludes nine pulsars', publish.paper_evidence_excerpt(text))
+
+    def test_review_rejects_missing_or_invented_evidence(self):
+        import json
+        from unittest.mock import patch
+        paper = {'id':'1234.56789','title':'Example','abstract':'Example', 'fulltext_excerpt':'The measured result is an observational finding with explicit assumptions.'}
+        article = {'kind':'lead','title':'Example','deck':'Example','body':'Example','source_ids':[paper['id']]}
+        for refs in (None, [{'article_index':0,'quote':'This fabricated evidence never existed in the paper.'}]):
+            with self.subTest(refs=refs), patch.object(publish, 'gateway_text', return_value=json.dumps({'articles':[article], 'evidence_refs':refs})):
+                with self.assertRaises(ValueError):
+                    publish.audit_articles([article], [paper], 'Caption')
