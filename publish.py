@@ -322,6 +322,7 @@ def plan_papers(candidates, previous):
                        "beat": research_theme(paper), "kind": article.get("kind", "")}
                       for issue in previous[:3]
                       for article, paper in zip(issue.get("articles", []), issue.get("papers", []))]
+    last_profile = next((issue["date"] for issue in previous if any(a.get("kind") == "people" for a in issue.get("articles", []))), None)
     inputs = [{**{k: p[k] for k in ("id", "title", "abstract", "authors", "published")},
                "beat": research_theme(p)} for p in candidates]
     prompt = ("You are planning today's Darkstar science newspaper. Select 2 to 5 genuinely "
@@ -333,6 +334,8 @@ def plan_papers(candidates, previous):
               "Explicitly named quark/strange stars, boson/Proca stars and gravastars are in scope as speculative models, "
               "but select them only for a substantive testable result and never treat a model as an observed class. Choose the strongest lead first. "
               "For each subsequent paper choose accessible or analysis to suit the source. If a team story is warranted, select people for the last paper, with at least two authors; prior collaboration must be verified separately. "
+              "Actively consider a team story using the author lists, especially when team coverage has been absent recently. "
+              "Last published team story date: " + str(last_profile or "none in supplied archive") + ". "
               "Vary accessible, analysis and documented team coverage across issues, not by rigid daily quotas. Never choose a weak paper merely to fill a slot. "
               "Recent stories and their angles: " +
               json.dumps(recent_stories, ensure_ascii=False) + ". Avoid retelling the same physical question, "
