@@ -1,7 +1,43 @@
 {
   "lisa": {
     "title": "LISA: a gravitational-wave observatory in space",
-    "aliases": ["LISA", "Laser Interferometer Space Antenna"],
-    "sources": ["https://science.nasa.gov/mission/lisa/", "https://arxiv.org/abs/1702.00786"]
+    "aliases": [
+      "LISA",
+      "Laser Interferometer Space Antenna"
+    ],
+    "sources": [
+      "https://science.nasa.gov/mission/lisa/",
+      "https://arxiv.org/abs/1702.00786"
+    ]
+  },
+  "hubble": {
+    "title": "The Hubble Space Telescope",
+    "aliases": [
+      "Hubble Space Telescope"
+    ],
+    "sources": [
+      "https://science.nasa.gov/mission/hubble/"
+    ]
+  },
+  "chandra": {
+    "title": "The Chandra X-ray Observatory",
+    "aliases": [
+      "Chandra X-ray Observatory",
+      "Chandra telescope"
+    ],
+    "sources": [
+      "https://science.nasa.gov/mission/chandra/"
+    ]
+  },
+  "fermi": {
+    "title": "The Fermi Gamma-ray Space Telescope",
+    "aliases": [
+      "Fermi Gamma-ray Space Telescope",
+      "Fermi Large Area Telescope",
+      "Fermi-LAT"
+    ],
+    "sources": [
+      "https://science.nasa.gov/mission/fermi/"
+    ]
   }
 }
