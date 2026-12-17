@@ -309,7 +309,7 @@ def shortlist_papers(papers, previous):
         if any(len(tokens(paper["title"]) & tokens(p["title"])) / max(1, len(tokens(paper["title"]) | tokens(p["title"]))) > .35 for p in selected):
             continue
         selected.append(paper)
-    if len(selected) < 3:
+    if len(selected) < 2:
         raise RuntimeError("Not enough unused, distinct papers for a new issue; no edition published")
     return selected
 
