@@ -28,7 +28,9 @@ ROOT = Path(__file__).resolve().parent
 ISSUES = ROOT / "issues"
 SITE = ROOT / "site"
 GUIDES = json.loads((ROOT / "guides.json").read_text(encoding="utf-8"))
-KNOWLEDGE = json.loads((ROOT / "knowledge.json").read_text(encoding="utf-8"))
+CURATED_KNOWLEDGE = json.loads((ROOT / "knowledge.json").read_text(encoding="utf-8"))
+KNOWLEDGE = dict(CURATED_KNOWLEDGE)
+KNOWLEDGE_CANDIDATES = json.loads((ROOT / "knowledge_candidates.json").read_text(encoding="utf-8"))
 CANONICAL_BASE = "https://thedarkstar.org/"
 STYLE_VERSION = hashlib.sha256((ROOT / "public_assets/style.css").read_bytes()).hexdigest()[:10]
 FEED_URL = CANONICAL_BASE + "feed.xml"
@@ -325,6 +327,7 @@ def plan_papers(candidates, previous):
     last_profile = next((issue["date"] for issue in previous if any(a.get("kind") == "people" for a in issue.get("articles", []))), None)
     inputs = [{**{k: p[k] for k in ("id", "title", "abstract", "authors", "published")},
                "beat": research_theme(p)} for p in candidates]
+    available_knowledge = {slug: {"title": entry["title"], "aliases": entry["aliases"]} for slug, entry in KNOWLEDGE_CANDIDATES.items() if slug not in KNOWLEDGE}
     prompt = ("You are planning today's Darkstar science newspaper. Select 2 to 5 genuinely "
               "newsworthy, distinct, recent compact-object research preprints from the "
               "candidate list; choose the COUNT based on the strength and variety of today's work, "
@@ -345,7 +348,7 @@ def plan_papers(candidates, previous):
               "do not choose a weak paper solely for balance. If several papers share a beat, explain what "
               "distinct question each answers in your reason. Older headlines: " + json.dumps(prior_titles[:60]) + ". Candidates: " +
               json.dumps(inputs, ensure_ascii=False) +
-              '. Return JSON object {"ids":[arxiv IDs in selected order],"kinds":["lead", then accessible, analysis or people],"reason":"one sentence"}. At most one people type, only last.')
+              '. Optionally select at most one knowledge_slug from this curated catalogue, ONLY if one of its exact aliases occurs in a selected paper title or abstract and it adds useful background: ' + json.dumps(available_knowledge, ensure_ascii=False) + '. A knowledge article counts toward the total of 2–5. Return JSON object {"ids":[arxiv IDs in selected order],"kinds":["lead", then accessible, analysis or people],"knowledge_slug": null or catalogue slug, "reason":"one sentence"}. At most one people type, only last.')
     raw = gateway_text(prompt, RESEARCH_MODEL, "plan", timeout=180, thinking="low")
     plan = parse_ai_json(raw)
     ids = plan["ids"]
@@ -355,7 +358,16 @@ def plan_papers(candidates, previous):
         raise ValueError("Editorial plan did not select 2-5 distinct source papers")
     if not isinstance(kinds, list) or len(kinds) != len(ids) or kinds[0] != "lead" or any(k not in ("accessible", "analysis", "people") for k in kinds[1:]) or kinds.count("people") > 1 or ("people" in kinds and kinds[-1] != "people"):
         raise ValueError("Invalid editorial article kinds")
-    return [dict(lookup[i], planned_kind=k) for i, k in zip(ids, kinds)]
+    slug = plan.get("knowledge_slug")
+    if slug is not None:
+        if not isinstance(slug, str) or slug not in available_knowledge or len(ids) >= 5:
+            raise ValueError("Invalid knowledge article selection")
+        selected_text = " ".join(lookup[i]["title"] + " " + lookup[i].get("abstract", "") for i in ids)
+        if not any(re.search(r"(?<![\w])" + re.escape(alias) + r"(?![\w])", selected_text, re.I) for alias in available_knowledge[slug]["aliases"]):
+            raise ValueError("Knowledge topic is not supported by the selected papers")
+    planned = [dict(lookup[i], planned_kind=k) for i, k in zip(ids, kinds)]
+    planned[0]["planned_knowledge"] = slug
+    return planned
 
 
 def article_kinds(count, has_people=True):
@@ -1265,15 +1277,24 @@ def render_issue(issue, previous, prefix=""):
                 f'<p>{esc(a["deck"])}</p><a class="readmore" href="{href}">Read story ↗</a></div>')
     article_markup = "".join(article_html(a, date, i, prefix) + related_html([issue] + previous, issue, i)
                              for i, a in enumerate(issue["articles"]))
+    knowledge_item = issue.get("knowledge_entry")
+    knowledge_teaser = knowledge_section = knowledge_list = ""
+    if knowledge_item:
+        kslug, entry = knowledge_item["slug"], knowledge_item["entry"]
+        validate_knowledge_entry(kslug, entry)
+        link = f"{prefix}knowledge/{kslug}/"
+        knowledge_teaser = f'<div class="teaser"><span class="eyebrow">KNOWLEDGE LIBRARY</span><h3><a href="{esc(link)}">{esc(entry["title"])}</a></h3><p>{esc(entry["description"])}</p><a class="readmore" href="{esc(link)}">Read explainer ↗</a></div>'
+        knowledge_section = f'<article class="story"><div class="eyebrow">KNOWLEDGE LIBRARY</div><h2><a href="{esc(link)}">{esc(entry["title"])}</a></h2><p>{esc(entry["description"])}</p><p><a href="{esc(link)}">Read the full explanation and sources →</a></p></article>'
+        knowledge_list = f'<li><a href="{esc(link)}">{esc(entry["title"])}</a></li>'
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eee9df"><meta name="description" content="{esc(edition_description)}"><link rel="canonical" href="{esc(canonical_url)}"><meta property="og:type" content="website"><meta property="og:title" content="The Darkstar — {esc(date)}"><meta property="og:description" content="{esc(edition_description)}"><meta property="og:url" content="{esc(canonical_url)}"><meta property="og:image" content="{esc(cover_url)}"><meta name="twitter:card" content="summary_large_image"><link rel="alternate" type="application/rss+xml" title="The Darkstar daily editions" href="{prefix}feed.xml"><title>The Darkstar — {esc(date)}</title><script>try{{if(localStorage.getItem('darkstar-theme')==='dark')document.documentElement.dataset.theme='dark'}}catch(e){{}}</script><link rel="stylesheet" href="{prefix}style.css?v={STYLE_VERSION}"><script src="{prefix}theme.js" defer></script></head><body>
 <div class="topline"><span>Independent research newspaper</span><span>Compact objects · Signals · Their researchers</span><button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">☾ <span>Dark mode</span></button></div>
 <header class="masthead" id="today"><div class="star">✦</div><a class="name" href="{esc(CANONICAL_BASE)}" aria-label="The Darkstar — latest issue">THE DARKSTAR</a><p>Dispatches from the densest places in the universe</p></header>
 <div class="editionbar"><span>VOL. {esc(date[:4])} · NO. {esc(date[5:])}</span><span>{esc(dt.date.fromisoformat(date).strftime('%A, %B %d, %Y'))}</span><span>OPEN ACCESS EDITION</span></div>{nav}
 <main><section class="front" aria-label="Front page"><div class="sectionlabel"><span>Today’s front page</span><span>RESEARCH, NOT RUMOUR</span></div>
 <div class="leadgrid"><div class="leadcopy"><div class="eyebrow">COMPACT OBJECT RESEARCH / THE LEAD</div><h1><a href="{prefix}{story_path(issue, 0)}">{esc(lead["title"])}</a></h1>{topic_badges(lead)}<p class="leaddeck">{esc(lead["deck"])}</p><a class="continue" href="{prefix}{story_path(issue, 0)}">Continue reading <span>→</span></a></div><figure class="cover"><img src="{prefix}assets/{esc(issue.get('cover_name', date + '-cover.png'))}" alt="{esc(issue.get('cover_alt', 'Conceptual illustration inspired by the lead research paper'))}"><figcaption>{esc(issue.get('cover_caption', 'Conceptual illustration of the lead research, not a specific observation.'))} <a href="{esc(lead["source"]["url"])}">Original paper ↗</a></figcaption></figure></div>
-<div class="teasers" id="stories">{''.join(teaser(a, i) for i, a in enumerate(issue['articles']) if i)}</div></section>
+<div class="teasers" id="stories">{''.join(teaser(a, i) for i, a in enumerate(issue['articles']) if i)}{knowledge_teaser}</div></section>
 <div class="rule-title"><span>Inside this edition</span><span>ORIGINAL RESEARCH, MADE READABLE</span></div>
-<div class="article-layout"><div class="article-main">{article_markup}</div><aside><div class="aside-box"><div class="eyebrow">EDITOR’S NOTE</div><h3>A note on evidence</h3><p>These reports interpret newly posted research preprints. They are not a substitute for the papers, and preprints may change after review.</p></div><div class="aside-box"><div class="eyebrow">IN THIS ISSUE</div><ol>{''.join(f'<li><a href="{prefix}{story_path(issue, i)}">{esc(a["title"])}</a></li>' for i, a in enumerate(issue['articles']))}</ol></div></aside></div>
+<div class="article-layout"><div class="article-main">{article_markup}{knowledge_section}</div><aside><div class="aside-box"><div class="eyebrow">EDITOR’S NOTE</div><h3>A note on evidence</h3><p>These reports interpret newly posted research preprints. They are not a substitute for the papers, and preprints may change after review.</p></div><div class="aside-box"><div class="eyebrow">IN THIS ISSUE</div><ol>{''.join(f'<li><a href="{prefix}{story_path(issue, i)}">{esc(a["title"])}</a></li>' for i, a in enumerate(issue['articles']))}{knowledge_list}</ol></div></aside></div>
 <section class="archive" id="archive"><div class="rule-title"><span>Back issues</span><span>THE OBSERVATORY ARCHIVE</span></div><ul>{archive_links}</ul></section>
 <section class="follow" id="follow"><div class="rule-title"><span>Follow The Darkstar</span><span>ONE EDITION, WHEN PUBLISHED</span></div><p>Get a link to each new edition, with its story titles and short introductions. Follow by email through follow.it, or add the RSS feed to your preferred reader.</p><div class="follow-actions"><a class="follow-button" href="{esc(FOLLOW_URL)}" target="_blank" rel="noopener noreferrer">Follow by email ↗</a><a class="feed-link" href="{prefix}feed.xml">RSS feed ↗</a></div><p class="follow-note">On follow.it, enter <code>{esc(FEED_URL)}</code> in the search box and choose email delivery. You can unfollow using the link in any email or from <a href="https://follow.it/followed-feeds" target="_blank" rel="noopener noreferrer">your followed feeds</a>. Delivery may lag publication by several hours.</p></section>
 <section class="about" id="about"><div><div class="eyebrow">ABOUT THE DARKSTAR</div><h2>A daily paper for the extraordinary, held to ordinary standards of evidence.</h2></div><p>Every edition starts with recent, freely available research. AI assists with drafting and illustration; source links, limitations, and preprint status travel with every story. Automated source checks are not independent fact-checking. An automated selection check avoids repeating papers and recent angles. Artwork is conceptual, never passed off as data.</p></section></main>
@@ -1323,6 +1344,19 @@ def guide_shell(title, description, url, body, updated=None):
 <footer><strong>THE DARKSTAR</strong><span>Research history and primary papers; distinguish prediction from observation.</span><a href="{esc(CANONICAL_BASE)}">Latest issue ↑</a></footer></body></html>'''
 
 
+def validate_knowledge_entry(slug, entry):
+    if not re.fullmatch(r"[a-z0-9-]+", slug) or not isinstance(entry, dict):
+        raise ValueError("Invalid knowledge entry")
+    if any(not isinstance(entry.get(k), str) or not entry[k].strip() for k in ("title", "description", "updated")):
+        raise ValueError("Knowledge entry has missing fields")
+    if not isinstance(entry.get("aliases"), list) or not entry["aliases"] or any(not isinstance(x, str) or len(x) < 3 for x in entry["aliases"]):
+        raise ValueError("Knowledge entry needs curated aliases")
+    if not isinstance(entry.get("sections"), list) or not entry["sections"] or any(not isinstance(x, dict) or not isinstance(x.get("title"), str) or not isinstance(x.get("paragraphs"), list) or not x["paragraphs"] or any(not isinstance(p, str) or not p.strip() for p in x["paragraphs"]) for x in entry["sections"]):
+        raise ValueError("Invalid knowledge sections")
+    if not isinstance(entry.get("sources"), list) or not entry["sources"] or any(not isinstance(x, dict) or not isinstance(x.get("title"), str) or urlparse(x.get("url", "")).scheme != "https" for x in entry["sources"]):
+        raise ValueError("Invalid knowledge sources")
+
+
 def render_knowledge(slug=None):
     if slug is None:
         cards = "".join(f'<a href="{esc(CANONICAL_BASE)}knowledge/{esc(key)}/"><strong>{esc(item["title"])}</strong><span>{esc(item["description"])}</span></a>' for key, item in KNOWLEDGE.items())
@@ -1331,6 +1365,7 @@ def render_knowledge(slug=None):
     if slug not in KNOWLEDGE or not re.fullmatch(r"[a-z0-9-]+", slug):
         raise ValueError("Invalid knowledge entry")
     entry = KNOWLEDGE[slug]
+    validate_knowledge_entry(slug, entry)
     sections = "".join(f'<section><h2>{esc(section["title"])}</h2>' + "".join(f'<p>{esc(p)}</p>' for p in section["paragraphs"]) + '</section>' for section in entry["sections"])
     sources = "".join(f'<li><a href="{esc(source["url"])}" rel="noopener noreferrer">{esc(source["title"])}</a></li>' for source in entry["sources"] if urlparse(source["url"]).scheme == "https")
     body = f'<main class="guide-page"><p><a href="{esc(CANONICAL_BASE)}knowledge/">← Knowledge library</a></p><h1>{esc(entry["title"])}</h1><p class="guide-dek">{esc(entry["description"])}</p>{sections}<section><h2>Sources</h2><ul>{sources}</ul></section></main>'
@@ -1424,6 +1459,10 @@ def write_feed(issues):
         for index, article in enumerate(issue["articles"]):
             article_url = story_url(issue, index)
             lines.append(f'<li><a href="{html.escape(article_url, quote=True)}">{html.escape(article["title"])}</a> — {html.escape(article["deck"])}</li>')
+        if issue.get("knowledge_entry"):
+            item_data = issue["knowledge_entry"]
+            kurl = CANONICAL_BASE + "knowledge/" + item_data["slug"] + "/"
+            lines.append(f'<li><a href="{html.escape(kurl, quote=True)}">{html.escape(item_data["entry"]["title"])}</a> — {html.escape(item_data["entry"]["description"])}</li>')
         lines.append("</ul>")
         ET.SubElement(item, "description").text = "".join(lines)
     destination = SITE / "feed.xml"
@@ -1461,8 +1500,24 @@ def write_sitemap(issues):
     (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {CANONICAL_BASE}sitemap.xml\n")
 
 
+def register_issue_knowledge(issues):
+    """Restore generated library entries from the audited local issue archive."""
+    for issue in reversed(issues):
+        item = issue.get("knowledge_entry")
+        if not item:
+            continue
+        slug = item.get("slug", "")
+        if not re.fullmatch(r"[a-z0-9-]+", slug) or not isinstance(item.get("entry"), dict):
+            raise ValueError("Invalid archived knowledge entry")
+        validate_knowledge_entry(slug, item["entry"])
+        if slug in CURATED_KNOWLEDGE and CURATED_KNOWLEDGE[slug] != item["entry"]:
+            raise ValueError("Generated entry conflicts with curated knowledge")
+        KNOWLEDGE[slug] = item["entry"]
+
+
 def rebuild_site(issues):
     """Regenerate public HTML/discovery files from saved, audited issue JSON only."""
+    register_issue_knowledge(issues)
     if not issues:
         raise RuntimeError("No saved editions to build")
     SITE.mkdir(exist_ok=True)
@@ -1543,6 +1598,7 @@ def main():
         return
     issue_file = ISSUES / f"{args.date}.json"
     previous = [x for x in prior_issues() if x["date"] != args.date]
+    register_issue_knowledge(previous)
     if issue_file.exists() and not args.force and not args.dry_run:
         rebuild_site(prior_issues())
         print(f"Edition {args.date} already exists; nothing changed")
@@ -1552,6 +1608,18 @@ def main():
         print(json.dumps([{k: p[k] for k in ("id", "title", "url")} for p in candidates], indent=2))
         return
     papers = plan_papers(candidates, previous)
+    knowledge_slug = papers[0].get("planned_knowledge")
+    knowledge_entry = None
+    if knowledge_slug:
+        from ops import draft_knowledge
+        topic = KNOWLEDGE_CANDIDATES[knowledge_slug]
+        sources = [draft_knowledge.fetch_source(url) for url in topic["sources"]]
+        draft_result = draft_knowledge.draft(topic["title"], sources)
+        result = draft_result["draft"]
+        result["aliases"] = topic["aliases"]  # Never trust model-generated link triggers.
+        result["updated"] = args.date
+        validate_knowledge_entry(knowledge_slug, result)
+        knowledge_entry = {"slug": knowledge_slug, "entry": result, "audit": draft_result["review"]}
     kinds = [p["planned_kind"] for p in papers]
     has_people = kinds[-1] == "people" and select_profile_paper(papers, [], {p["id"] for p in papers[:-1]})
     if kinds[-1] == "people" and not has_people:
@@ -1611,7 +1679,7 @@ def main():
             print(f"Optional article visual {index} omitted ({type(exc).__name__})", file=sys.stderr)
             article["visual"] = None
     issue = {"date": args.date, "papers": [{k: p[k] for k in ("id", "url", "title")} for p in papers],
-             "articles": articles, "image_prompt": image_prompt, "cover_name": cover.name,
+             "articles": articles, "knowledge_entry": knowledge_entry, "image_prompt": image_prompt, "cover_name": cover.name,
              "cover_credit": cover_credit, "cover_caption": image_caption,
              "models": {"selection": RESEARCH_MODEL, "draft": RESEARCH_MODEL, "audit": REVIEW_MODEL,
                         "svg_cover": RESEARCH_MODEL, "raster_cover": IMAGE_MODEL},

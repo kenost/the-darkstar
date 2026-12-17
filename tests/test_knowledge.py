@@ -14,3 +14,18 @@ class KnowledgeTests(unittest.TestCase):
         page = publish.article_html(article, '2026-01-01', 0)
         self.assertIn('knowledge/gaia/', page)
         self.assertNotIn('knowledge/regge-wheeler-zerilli/', page)
+
+    def test_archived_entry_restores_page_and_issue_link(self):
+        from unittest.mock import patch
+        entry = {'title':'A test instrument', 'description':'Instrument background.', 'updated':'2026-12-17', 'aliases':['TESTOBS'], 'sections':[{'title':'Instrument','paragraphs':['An instrument.']}], 'sources':[{'title':'NASA','url':'https://science.nasa.gov/a'}]}
+        issue = {'date':'2026-12-17','generated_at':'2026-12-17T00:00:00+00:00','cover_name':'cover.png', 'articles':[{'kind':'lead','title':'Lead','deck':'Deck','body':'Text','source':{'id':'2612.11111','title':'Paper','url':'https://arxiv.org/abs/2612.11111','authors':['A'],'published':'2026-12-17'}}], 'knowledge_entry':{'slug':'test-instrument','entry':entry}}
+        with patch.dict(publish.KNOWLEDGE, {}, clear=False):
+            publish.register_issue_knowledge([issue])
+            self.assertIn('test-instrument', publish.KNOWLEDGE)
+            self.assertIn('knowledge/test-instrument/', publish.render_issue(issue, []))
+            self.assertIn('NASA', publish.render_knowledge('test-instrument'))
+
+    def test_invalid_generated_sources_rejected(self):
+        entry = {'title':'Test','description':'Test','updated':'2026-12-17','aliases':['TEST'],'sections':[{'title':'One','paragraphs':['Text']}], 'sources':[{'title':'Unsafe','url':'javascript:alert(1)'}]}
+        with self.assertRaises(ValueError):
+            publish.validate_knowledge_entry('test', entry)
