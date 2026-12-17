@@ -14,3 +14,16 @@ class KnowledgeResearchTests(unittest.TestCase):
         draft_knowledge.validate_references([{'url':sources[0]['url'],'quote':'a European Space Agency astronomical observatory'}], sources)
         with self.assertRaises(ValueError):
             draft_knowledge.validate_references([{'url':sources[0]['url'],'quote':'Invented source evidence with enough characters'}], sources)
+
+    def test_revision_is_reaudited(self):
+        import json
+        from unittest.mock import patch
+        source = {'url':'https://science.nasa.gov/a', 'text':'Gaia is a European Space Agency astronomical observatory mission.'}
+        article = {'title':'Gaia','description':'The observatory','aliases':['Gaia'], 'sections':[{'title':'Mission','paragraphs':['Gaia is an observatory.']}], 'sources':[{'title':'NASA','url':source['url']}]}
+        review1 = {'approved':False,'issues':['Remove unsupported claim'],'evidence_refs':[]}
+        review2 = {'approved':True,'issues':[],'evidence_refs':[{'url':source['url'],'quote':'a European Space Agency astronomical observatory'}]}
+        with patch.object(draft_knowledge.publish, 'gateway_text', side_effect=list(map(json.dumps, [article, review1, article, review2]))) as model:
+            result = draft_knowledge.draft('Gaia', [source])
+        self.assertTrue(result['review']['approved'])
+        self.assertEqual(model.call_count, 4)
+        self.assertIn('Remove unsupported claim', model.call_args_list[2].args[0])
