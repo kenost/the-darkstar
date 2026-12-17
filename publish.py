@@ -237,7 +237,7 @@ def fetch_papers():
             seen.add(arxiv_id)
             papers.append({"id": arxiv_id, "url": f"https://arxiv.org/abs/{arxiv_id}", "title": title,
                            "abstract": abstract, "authors": authors, "published": entry.findtext("a:published", "", ATOM)[:10]})
-    if len(papers) < 3:
+    if len(papers) < 2:
         raise RuntimeError("Too few relevant research papers in arXiv feed")
     return papers
 
@@ -318,23 +318,21 @@ def plan_papers(candidates, previous):
     """Let the science editor decide how many distinct stories research warrants."""
     prior_titles = [a["title"] for issue in previous[:14] for a in issue.get("articles", [])]
     recent_stories = [{"date": issue["date"], "title": article["title"], "deck": article.get("deck", ""),
-                       "beat": research_theme(paper)}
+                       "beat": research_theme(paper), "kind": article.get("kind", "")}
                       for issue in previous[:3]
                       for article, paper in zip(issue.get("articles", []), issue.get("papers", []))]
     inputs = [{**{k: p[k] for k in ("id", "title", "abstract", "authors", "published")},
                "beat": research_theme(p)} for p in candidates]
-    prompt = ("You are planning today's Darkstar science newspaper. Select 3 to 7 genuinely "
+    prompt = ("You are planning today's Darkstar science newspaper. Select 2 to 5 genuinely "
               "newsworthy, distinct, recent compact-object research preprints from the "
               "candidate list; choose the COUNT based on the strength and variety of today's work, "
               "not a quota. Favor significant observational results, useful methods, or genuinely "
               "insightful theory. Avoid speculative claims and weak marginal relevance. Include black "
               "holes, neutron stars and white dwarfs when strong papers exist; do not force a quota for any class. "
               "Explicitly named quark/strange stars, boson/Proca stars and gravastars are in scope as speculative models, "
-              "but select them only for a substantive testable result and never treat a model as an observed class. Choose order: strongest lead "
-              "first, an accessible explainer second, and a technically substantial paper suitable for "
-              "an advanced research briefing third. If selecting four or more, reserve the last slot for a collaborative "
-              "paper with at least two authors and a documented earlier collaboration suitable for a team-focused story. "
-              "Never put a single-author paper in the team slot. Do not select a weak fourth paper just to fill it. "
+              "but select them only for a substantive testable result and never treat a model as an observed class. Choose the strongest lead first. "
+              "For each subsequent paper choose accessible or analysis to suit the source. If a team story is warranted, select people for the last paper, with at least two authors; prior collaboration must be verified separately. "
+              "Vary accessible, analysis and documented team coverage across issues, not by rigid daily quotas. Never choose a weak paper merely to fill a slot. "
               "Recent stories and their angles: " +
               json.dumps(recent_stories, ensure_ascii=False) + ". Avoid retelling the same physical question, "
               "method, or result merely because a paper has a new title. Prefer different beats, evidence "
@@ -343,13 +341,17 @@ def plan_papers(candidates, previous):
               "do not choose a weak paper solely for balance. If several papers share a beat, explain what "
               "distinct question each answers in your reason. Older headlines: " + json.dumps(prior_titles[:60]) + ". Candidates: " +
               json.dumps(inputs, ensure_ascii=False) +
-              '. Return JSON object {"ids":[arxiv IDs in selected order],"reason":"one sentence"}.')
+              '. Return JSON object {"ids":[arxiv IDs in selected order],"kinds":["lead", then accessible, analysis or people],"reason":"one sentence"}. At most one people type, only last.')
     raw = gateway_text(prompt, RESEARCH_MODEL, "plan", timeout=180, thinking="low")
-    ids = parse_ai_json(raw)["ids"]
+    plan = parse_ai_json(raw)
+    ids = plan["ids"]
+    kinds = plan["kinds"]
     lookup = {p["id"]: p for p in candidates}
-    if not 3 <= len(ids) <= 7 or len(set(ids)) != len(ids) or any(i not in lookup for i in ids):
-        raise ValueError("Editorial plan did not select 3-7 distinct source papers")
-    return [lookup[i] for i in ids]
+    if not 2 <= len(ids) <= 5 or len(set(ids)) != len(ids) or any(i not in lookup for i in ids):
+        raise ValueError("Editorial plan did not select 2-5 distinct source papers")
+    if not isinstance(kinds, list) or len(kinds) != len(ids) or kinds[0] != "lead" or any(k not in ("accessible", "analysis", "people") for k in kinds[1:]) or kinds.count("people") > 1 or ("people" in kinds and kinds[-1] != "people"):
+        raise ValueError("Invalid editorial article kinds")
+    return [dict(lookup[i], planned_kind=k) for i, k in zip(ids, kinds)]
 
 
 def article_kinds(count, has_people=True):
@@ -371,9 +373,9 @@ def bibliography_arxiv_ids(extracted, current_id):
                               if i != current_id))[:40]
 
 
-def enrich_cited_research(papers, has_people):
+def enrich_cited_research(papers, has_people, assigned_kinds=None):
     """Resolve a few bibliography IDs to primary abstracts for advanced briefings."""
-    for paper, kind in zip(papers, article_kinds(len(papers), has_people)):
+    for paper, kind in zip(papers, assigned_kinds or article_kinds(len(papers), has_people)):
         paper["cited_research"] = []
         ids = paper.get("bibliography_ids", [])
         if kind != "analysis" or not ids:
@@ -1492,28 +1494,30 @@ def main():
         print(json.dumps([{k: p[k] for k in ("id", "title", "url")} for p in candidates], indent=2))
         return
     papers = plan_papers(candidates, previous)
-    # A three-story edition needs foundations, intermediate and advanced coverage;
-    # a profile is the fourth editorial form, never a replacement for advanced.
-    has_people = len(papers) >= 4 and select_profile_paper(papers, candidates)
+    kinds = [p["planned_kind"] for p in papers]
+    has_people = kinds[-1] == "people" and select_profile_paper(papers, [], {p["id"] for p in papers[:-1]})
+    if kinds[-1] == "people" and not has_people:
+        kinds[-1] = "accessible"
     rejected_profiles = set()
     for attempt in range(3):
         papers = enrich_with_fulltext(papers)
-        enrich_cited_research(papers, has_people)
+        enrich_cited_research(papers, has_people, kinds)
         for paper in papers:
             paper["url"] = arxiv_reading_url(paper["id"])
         if has_people:
             for earlier in papers[-1].get("team_history", []) + papers[-1].get("individual_history", []):
                 earlier["url"] = arxiv_reading_url(earlier["id"])
         try:
-            articles, image_prompt, image_caption = draft_and_review(papers, previous, has_people)
+            articles, image_prompt, image_caption = draft_and_review(papers, previous, has_people, assigned_kinds=kinds)
             break
         except ProfileAuditTooShort:
             rejected_profiles.add(papers[-1]["id"])
             print(f"Audited team profile for {papers[-1]['id']} lacked enough verified detail; trying another candidate", file=sys.stderr)
-            has_people = attempt == 0 and select_profile_paper(papers, candidates, rejected_profiles)
+            has_people = False  # Do not silently substitute an unplanned research paper.
             if not has_people:
                 # The next pass reports the selected paper as analysis rather than inventing biography.
-                articles, image_prompt, image_caption = draft_and_review(papers, previous, False)
+                kinds[-1] = "accessible"
+                articles, image_prompt, image_caption = draft_and_review(papers, previous, False, assigned_kinds=kinds)
                 break
     if has_people:
         articles[-1]["photo"] = available_people_photo(papers[-1])
