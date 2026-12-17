@@ -42,3 +42,17 @@ class EvidenceGateTests(unittest.TestCase):
             with self.subTest(refs=refs), patch.object(publish, 'gateway_text', return_value=json.dumps({'articles':[article], 'evidence_refs':refs})):
                 with self.assertRaises(ValueError):
                     publish.audit_articles([article], [paper], 'Caption')
+
+    def test_recorded_regression_examples_reconstruct_both_variants(self):
+        import json
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ops'))
+        import review_regression
+        for date, paper_id, correct, faulty in review_regression.CASES:
+            issue_path = publish.ISSUES / (date + '.json')
+            if not issue_path.exists():
+                continue  # Historical editions are local data, not distributed with source.
+            issue = json.loads(issue_path.read_text())
+            variants = review_regression.cases_for(issue, paper_id, correct, faulty)
+            self.assertNotEqual(variants[0][1]['body'], variants[1][1]['body'])
