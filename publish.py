@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import random
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -1581,7 +1582,67 @@ def rebuild_site(issues):
                 shutil.copyfile(source, SITE / source.name)
 
 
+def run_concept_worker(articles, knowledge, guides, date, papers, timeout):
+    """Bound the optional concept stage in its own local process group."""
+    payload = {'articles': articles[:2], 'knowledge': knowledge, 'guides': guides, 'date': date, 'papers': (papers or [])[:2]}
+    process = subprocess.Popen([sys.executable, '-m', 'ops.discover_knowledge'], cwd=ROOT,
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, start_new_session=True)
+    try:
+        out, err = process.communicate(json.dumps(payload, ensure_ascii=False), timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.communicate(timeout=3)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            try:
+                process.communicate(timeout=3)
+            except subprocess.TimeoutExpired:
+                # Avoid waiting on inherited pipes held open outside this group.
+                for stream in (process.stdin, process.stdout, process.stderr):
+                    if stream and not stream.closed:
+                        stream.close()
+        raise TimeoutError('optional concept discovery exceeded its time budget')
+    if process.returncode:
+        raise RuntimeError('concept worker failed: ' + clean(err)[-180:])
+    if err.strip():
+        print('Concept worker:', clean(err)[:300], file=sys.stderr)
+    return json.loads(out)
+
+
+def discover_optional_knowledge(articles, existing_entry, date, papers=None, timeout=240):
+    """Try one independently sourced concept; failures never block the research edition."""
+    if existing_entry is not None or len(articles) >= 5 or len(articles) < 2 or timeout < 45:
+        return existing_entry
+    try:
+        result = run_concept_worker(articles, KNOWLEDGE, GUIDES, date, papers, min(240, timeout))
+        if result is None:
+            print('Concept discovery: no suitable new article', file=sys.stderr)
+            return None
+        if not isinstance(result, dict) or not isinstance(result.get('entry'), dict) or not isinstance(result.get('audit'), dict):
+            raise ValueError('invalid concept worker response')
+        slug, entry, audit = result.get('slug', ''), result['entry'], result['audit']
+        validate_knowledge_entry(slug, entry)
+        if slug in KNOWLEDGE or audit.get('approved') is not True or audit.get('issues') != [] or not audit.get('evidence_refs'):
+            raise ValueError('concept is duplicate or has not passed independent review')
+        if len(entry['aliases']) != 1 or not any(re.search(r'(?<!\w)' + re.escape(entry['aliases'][0]) + r'(?!\w)', a.get('title', '') + ' ' + a.get('body', ''), re.I) for a in articles[:2]):
+            raise ValueError('concept alias does not occur in the reviewed articles')
+        print(f'Concept discovery: approved {slug}', file=sys.stderr)
+        return result
+    except Exception as exc:
+        print(f"Optional concept discovery skipped ({type(exc).__name__}): {clean(str(exc))[:180]}", file=sys.stderr)
+        return None
+
+
 def main():
+    run_started = time.monotonic()
     parser = argparse.ArgumentParser()
     parser.add_argument("--date", default=dt.datetime.now(dt.timezone.utc).date().isoformat())
     parser.add_argument("--force", action="store_true")
@@ -1647,6 +1708,8 @@ def main():
                 break
     if has_people:
         articles[-1]["photo"] = available_people_photo(papers[-1])
+    remaining = max(0, 16 * 60 - (time.monotonic() - run_started))
+    knowledge_entry = discover_optional_knowledge(articles, knowledge_entry, args.date, papers=papers, timeout=remaining)
     cover = SITE / "assets" / f"{args.date}-cover.png"
     cover_credit = "AI-generated editorial illustration"
     if args.cover_file:
