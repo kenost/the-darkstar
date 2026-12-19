@@ -4,6 +4,7 @@ import argparse
 import datetime as dt
 from email.utils import format_datetime
 import html
+from html.parser import HTMLParser
 import hashlib
 import json
 import os
@@ -528,16 +529,83 @@ def paper_evidence_excerpt(extracted):
             result_passages(extracted) + "\nCONCLUSION EXCERPT: " + clean(last)[:3000] + "\nBOUNDED ORIGINAL TEXT: " + clean(body))
 
 
+class ArxivArticleText(HTMLParser):
+    """Extract visible article text, excluding navigation and MathML annotations."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.active = False
+        self.depth = 0
+        self.hidden = 0
+        self.parts = []
+        self.paragraphs = 0
+
+    def handle_starttag(self, tag, attrs):
+        classes = dict(attrs).get("class", "").split()
+        if tag == "article" and (self.active or "ltx_document" in classes):
+            self.depth += 1
+            self.active = True
+        if not self.active:
+            return
+        if tag in ("script", "style", "nav", "annotation", "annotation-xml"):
+            self.hidden += 1
+        if not self.hidden and tag in ("p", "h1", "h2", "h3", "h4", "h5", "h6", "figcaption", "li"):
+            self.parts.append("\n")
+            if tag == "p":
+                self.paragraphs += 1
+
+    def handle_endtag(self, tag):
+        if not self.active:
+            return
+        if tag in ("script", "style", "nav", "annotation", "annotation-xml") and self.hidden:
+            self.hidden -= 1
+        if not self.hidden and tag in ("p", "h1", "h2", "h3", "h4", "h5", "h6", "figcaption", "li"):
+            self.parts.append("\n")
+        if tag == "article":
+            self.depth -= 1
+            if not self.depth:
+                self.active = False
+
+    def handle_data(self, data):
+        if self.active and not self.hidden:
+            self.parts.append(data + " ")
+
+
+def arxiv_html_fulltext(paper):
+    """Use only the assigned arXiv paper's complete, bounded HTML rendering."""
+    identifier = paper.get("id", "")
+    if not re.fullmatch(r"\d{4}\.\d{4,5}", identifier):
+        raise ValueError("Invalid arXiv identifier")
+    url = f"https://arxiv.org/html/{identifier}"
+    response = requests.get(url, headers=HEADERS, timeout=30, allow_redirects=False)
+    response.raise_for_status()
+    if response.status_code != 200 or "text/html" not in response.headers.get("Content-Type", "").lower() or len(response.content) > 5_000_000:
+        raise ValueError("Original HTML is unavailable or exceeds the size limit")
+    raw = response.content.decode("utf-8", errors="replace")
+    title_match = re.search(r"<title[^>]*>(.*?)</title>", raw, re.I | re.S)
+    title_words = set(re.findall(r"[a-z0-9]{3,}", html.unescape(paper.get("title", "")).lower()))
+    found_words = set(re.findall(r"[a-z0-9]{3,}", html.unescape(title_match.group(1)).lower())) if title_match else set()
+    if not title_words or len(title_words & found_words) / len(title_words) < 0.7:
+        raise ValueError("Original HTML title does not match the assigned paper")
+    parser = ArxivArticleText()
+    parser.feed(raw)
+    extracted = "".join(parser.parts)
+    if parser.active or parser.paragraphs < 4 or len(clean(extracted)) < 2000:
+        raise ValueError("Original HTML does not contain a complete research article")
+    return extracted
+
+
 def enrich_with_fulltext(papers):
     """Read bounded excerpts of the original papers for explanatory depth."""
     if not shutil.which("pdftotext"):
         raise RuntimeError("pdftotext is required for source verification; publication stopped")
     for paper in papers:
+        extracted = ""
         try:
             response = requests.get(f"https://arxiv.org/pdf/{paper['id']}", headers=HEADERS, timeout=30)
             response.raise_for_status()
             if not response.content.startswith(b"%PDF") or len(response.content) > 12_000_000:
-                continue
+                raise ValueError("Original PDF is invalid or exceeds the 12 MB limit")
             extracted = subprocess.run(["pdftotext", "-raw", "-", "-"], input=response.content,
                                        capture_output=True, timeout=25, check=True).stdout.decode(errors="replace")
             if paper is papers[-1]:
@@ -548,8 +616,22 @@ def enrich_with_fulltext(papers):
             extracted = re.sub(r"[ \t]+", " ", extracted)
             paper["bibliography_ids"] = bibliography_arxiv_ids(extracted, paper["id"])
             paper["fulltext_excerpt"] = paper_evidence_excerpt(extracted)
-        except (requests.RequestException, subprocess.SubprocessError, OSError):
-            paper["fulltext_excerpt"] = ""
+        except (requests.RequestException, subprocess.SubprocessError, OSError, ValueError) as exc:
+            limited = getattr(exc, "response", None)
+            if limited is not None and (limited.status_code in (429, 503) or limited.headers.get("Retry-After")):
+                print(f"Original source rate-limited for {paper['id']}; not retrying through another endpoint", file=sys.stderr)
+                paper["fulltext_excerpt"] = ""
+                continue
+            print(f"PDF evidence unavailable for {paper['id']} ({type(exc).__name__}); checking original arXiv HTML", file=sys.stderr)
+            try:
+                extracted = arxiv_html_fulltext(paper)
+                paper["bibliography_ids"] = bibliography_arxiv_ids(extracted, paper["id"])
+                paper["fulltext_excerpt"] = paper_evidence_excerpt(extracted)
+                if paper is papers[-1]:
+                    paper["frontmatter_excerpt"] = clean(extracted[:6000])[:3500]
+            except (requests.RequestException, ValueError, OSError) as html_exc:
+                print(f"Original HTML evidence unavailable for {paper['id']} ({type(html_exc).__name__})", file=sys.stderr)
+                paper["fulltext_excerpt"] = ""
     for paper in papers:
         if len(clean(paper.get("fulltext_excerpt", ""))) < 500:
             raise RuntimeError(f"Insufficient original-paper evidence for {paper['id']}; publication stopped")

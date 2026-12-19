@@ -52,3 +52,52 @@ class EvidenceGateTests(unittest.TestCase):
             issue = {'articles': [{'source': {'id': paper_id}, 'body': 'Before. ' + correct + ' After.'}]}
             variants = review_regression.cases_for(issue, paper_id, correct, faulty)
             self.assertNotEqual(variants[0][1]['body'], variants[1][1]['body'])
+
+class ArxivHtmlFallbackTests(unittest.TestCase):
+    @staticmethod
+    def response(content, ctype='text/html', status=200):
+        import requests
+        class Response:
+            status_code=status
+            headers={'Content-Type':ctype}
+            def raise_for_status(self):
+                if status >= 400:
+                    raise requests.HTTPError('HTTP error', response=self)
+        r=Response(); r.content=content; return r
+    def paper(self):
+        return {'id':'2612.22595', 'title':'Spin Signatures in Polarized Black Hole Images', 'authors':['A']}
+    def html(self, title='Spin Signatures in Polarized Black Hole Images'):
+        return ('<html><head><title>'+title+'</title></head><body><nav>ignore this navigation</nav>'
+                '<article class="ltx_document"><h1>'+title+'</h1><h2>1 Introduction</h2>'+
+                ''.join('<p>Observational evidence and scientific method are explained with detailed measurements. '+str(i)+'</p>' for i in range(45))+
+                '<h2>2 Results</h2><p>We find a significant physical comparison from the source.</p>'
+                '<script>untrusted script must not appear</script><math><annotation>hidden annotation</annotation><mi>x</mi></math>'
+                '</article></body></html>').encode()
+    def test_extracts_only_original_article_and_checks_title(self):
+        from unittest.mock import patch
+        with patch.object(publish.requests,'get',return_value=self.response(self.html())):
+            text=publish.arxiv_html_fulltext(self.paper())
+        self.assertIn('significant physical comparison',text)
+        self.assertNotIn('untrusted script',text)
+        self.assertNotIn('ignore this navigation',text)
+        self.assertNotIn('hidden annotation',text)
+        with patch.object(publish.requests,'get',return_value=self.response(self.html('A Completely Different Paper'))):
+            with self.assertRaisesRegex(ValueError,'title does not match'):
+                publish.arxiv_html_fulltext(self.paper())
+    def test_oversized_pdf_uses_valid_html_without_weakening_gate(self):
+        from unittest.mock import patch
+        pdf=self.response(b'%PDF'+b'x'*12_000_001,'application/pdf')
+        with patch.object(publish.requests,'get',side_effect=[pdf,self.response(self.html())]), patch.object(publish.shutil,'which',return_value='/usr/bin/pdftotext'):
+            result=publish.enrich_with_fulltext([self.paper()])
+        self.assertIn('significant physical comparison',result[0]['fulltext_excerpt'])
+    def test_pdf_rate_limit_does_not_trigger_html_request(self):
+        from unittest.mock import patch
+        with patch.object(publish.requests,'get',return_value=self.response(b'','application/pdf',429)) as get, patch.object(publish.shutil,'which',return_value='/usr/bin/pdftotext'):
+            with self.assertRaisesRegex(RuntimeError,'Insufficient original-paper evidence'):
+                publish.enrich_with_fulltext([self.paper()])
+        self.assertEqual(get.call_count,1)
+    def test_invalid_html_does_not_pass_as_fulltext(self):
+        from unittest.mock import patch
+        tiny=self.response(b'<title>Spin Signatures in Polarized Black Hole Images</title><article class="ltx_document"><p>short</p></article>')
+        with patch.object(publish.requests,'get',return_value=tiny), self.assertRaises(ValueError):
+            publish.arxiv_html_fulltext(self.paper())
