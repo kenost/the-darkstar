@@ -22,7 +22,7 @@ class FeatureResearchTests(unittest.TestCase):
             return ps
         plan={'question':'What causes the observed orbit?','ids':[self.other['id']]}
         review={'evidence_refs':[{'id':self.other['id'],'quote':self.evidence}]}
-        with patch.object(publish,'enrich_cited_research'), patch.object(publish,'gateway_text',side_effect=[json.dumps(plan),json.dumps(review)]), patch.object(publish,'enrich_with_fulltext',side_effect=enrich), patch.object(publish,'arxiv_reading_url',return_value='https://arxiv.org/abs/2612.22222'):
+        with patch.object(publish,'enrich_cited_research'), patch.object(publish,'gateway_text',side_effect=[json.dumps(plan),json.dumps(review)]), patch.object(f,'resolve_metadata',return_value={self.other['id']:self.other}), patch.object(publish,'enrich_with_fulltext',side_effect=enrich), patch.object(publish,'arxiv_reading_url',return_value='https://arxiv.org/abs/2612.22222'):
             result=f.prepare(self.lead,[self.other])
         self.assertEqual(result['sources'][0]['id'],self.other['id'])
         with self.assertRaises(ValueError):
@@ -81,7 +81,7 @@ class FeatureResearchTests(unittest.TestCase):
             return ps
         plan={'question':'What causes the observed orbit?','ids':[missing['id'],self.other['id']]}
         review={'evidence_refs':[{'id':self.other['id'],'quote':self.evidence}]}
-        with patch.object(publish,'enrich_cited_research'), patch.object(publish,'gateway_text',side_effect=[json.dumps(plan),json.dumps(review)]), patch.object(publish,'enrich_with_fulltext',side_effect=enrich), patch.object(publish,'arxiv_reading_url',return_value='https://arxiv.org/abs/2612.22222'):
+        with patch.object(publish,'enrich_cited_research'), patch.object(publish,'gateway_text',side_effect=[json.dumps(plan),json.dumps(review)]), patch.object(f,'resolve_metadata',return_value={missing['id']:missing,self.other['id']:self.other}), patch.object(publish,'enrich_with_fulltext',side_effect=enrich), patch.object(publish,'arxiv_reading_url',return_value='https://arxiv.org/abs/2612.22222'):
             result=f.prepare(self.lead,[missing,self.other])
         self.assertEqual([x['id'] for x in result['sources']],[self.other['id']])
 
@@ -98,3 +98,27 @@ class FeatureResearchTests(unittest.TestCase):
             checked,_=publish.audit_articles(drafted,[self.lead],'caption')
         self.assertEqual(checked[0]['feature_evidence_refs'][0]['id'],source['id'])
         self.assertIn('Research and evidence',publish.article_html(checked[0],'2026-12-17',0))
+
+    def test_selected_source_metadata_is_resolved_from_arxiv_not_discovery_deck(self):
+        class R:
+            content=('''<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/2612.22222v1</id><title>Official source title</title><summary>'''+('Original research abstract with detailed results. '*4)+'''</summary><published>2026-12-16T00:00:00Z</published><author><name>Researcher</name></author></entry></feed>''').encode()
+            def raise_for_status(self):pass
+        with patch.object(publish,'arxiv_api_get',return_value=R()):
+            record=f.resolve_metadata(['2612.22222'])['2612.22222']
+        self.assertEqual(record['title'],'Official source title')
+        self.assertIn('Original research abstract',record['abstract'])
+        self.assertEqual(record['authors'],['Researcher'])
+
+    def test_feature_may_link_only_verified_researcher_profiles(self):
+        source=dict(self.other,url='https://arxiv.org/abs/2612.22222',fulltext_excerpt=self.evidence*10)
+        link='https://example.edu/people/researcher'
+        self.lead.update(feature_question='What causes the observed orbit?',feature_sources=[source],institutional_profiles=[{'url':link,'authors':['A'],'excerpt':'A researcher'}])
+        article={'kind':'lead','title':'Question','deck':'Deck','body':'Text', 'source_ids':[self.lead['id']], 'supporting_source_ids':[source['id']], 'profile_source_urls':[link], 'visual':None,'equations':[]}
+        payload={'articles':[article], 'image_prompt':'illustration', 'image_caption':'conceptual illustration'}
+        with patch.object(publish,'gateway_text',return_value=json.dumps(payload)):
+            drafted,_,_=publish.draft_articles([self.lead],[],False,assigned_kinds=['lead'])
+        self.assertEqual(drafted[0]['profile_sources'][0]['url'],link)
+        article['profile_source_urls']=['https://example.edu/people/someone-else']
+        with patch.object(publish,'gateway_text',return_value=json.dumps(payload)):
+            with self.assertRaisesRegex(ValueError,'unverified institutional profiles'):
+                publish.draft_articles([self.lead],[],False,assigned_kinds=['lead'])

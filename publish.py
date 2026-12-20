@@ -1788,7 +1788,7 @@ def run_bounded_editorial_worker(module, payload, timeout):
     if process.returncode:
         raise RuntimeError('editorial worker failed: ' + clean(err)[-180:])
     if err.strip():
-        print('Concept worker:', clean(err)[:300], file=sys.stderr)
+        print(f'{module.rsplit(".", 1)[-1]}:', clean(err)[:300], file=sys.stderr)
     return json.loads(out)
 
 

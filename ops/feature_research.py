@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -25,6 +26,27 @@ def verify_support(refs, sources):
         accepted.add(ref['id'])
     return accepted
 
+
+def resolve_metadata(ids):
+    """Resolve selected IDs against arXiv; discovery hints are never treated as abstracts."""
+    response = publish.arxiv_api_get({'id_list': ','.join(ids)}, timeout=20)
+    response.raise_for_status()
+    root = publish.ET.fromstring(response.content)
+    records = {}
+    for entry in root.findall('a:entry', publish.ATOM):
+        match = re.search(r'/abs/(\d{4}\.\d{4,5})(?:v\d+)?$', entry.findtext('a:id', '', publish.ATOM))
+        if not match or match.group(1) not in ids:
+            continue
+        ident = match.group(1)
+        title = publish.clean(entry.findtext('a:title', '', publish.ATOM))
+        abstract = publish.clean(entry.findtext('a:summary', '', publish.ATOM))
+        if not title or len(abstract) < 80:
+            continue
+        records[ident] = {'id': ident, 'title': title, 'abstract': abstract[:2500],
+                          'authors': [publish.clean(a.findtext('a:name', '', publish.ATOM)) for a in entry.findall('a:author', publish.ATOM)],
+                          'published': entry.findtext('a:published', '', publish.ATOM)[:10],
+                          'url': 'https://arxiv.org/abs/' + ident}
+    return records
 
 def prepare(lead, candidates, excluded_ids=()):
     """Find a specific question with independent, accessible original research."""
@@ -62,12 +84,13 @@ def prepare(lead, candidates, excluded_ids=()):
     lookup = {p['id']: p for p in pool}
     if not isinstance(ids, list) or not 1 <= len(ids) <= 3 or any(not isinstance(i,str) or i not in lookup for i in ids) or len(set(ids)) != len(ids):
         raise ValueError('Feature plan contains unverified source IDs')
+    # Re-resolve every selected source: archive decks were discovery hints, not evidence.
+    resolved = resolve_metadata(ids)
     sources = []
     for ident in ids:
-        candidate = dict(lookup[ident])
-        if not isinstance(candidate['authors'], list):
-            candidate['authors'] = []
-        candidate['url'] = 'https://arxiv.org/abs/' + ident
+        if ident not in resolved:
+            continue
+        candidate = resolved[ident]
         try:
             publish.enrich_with_fulltext([candidate])
             candidate['url'] = publish.arxiv_reading_url(ident)
@@ -94,6 +117,9 @@ def prepare(lead, candidates, excluded_ids=()):
 
 def main():
     data = json.load(sys.stdin)
+    # The parent may have just queried arXiv; its in-process timestamp is not
+    # shared with this worker. Leave at least one full pacing interval.
+    time.sleep(3.0)
     print(json.dumps(prepare(data['lead'], data['candidates'], data.get('excluded_ids', [])), ensure_ascii=False))
 
 if __name__ == '__main__':
