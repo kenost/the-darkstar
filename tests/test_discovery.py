@@ -253,3 +253,13 @@ class DiscoveryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ImpulseSchematicTests(unittest.TestCase):
+    def test_editorial_schematic_is_wellformed_and_has_no_embedded_text(self):
+        diagram=publish.ROOT/'public_assets/editorial/pulsar-impulse-cancellation.svg'
+        root=ET.parse(diagram).getroot()
+        tags=[x.tag.split('}')[-1] for x in root.iter()]
+        self.assertNotIn('text',tags)
+        self.assertNotIn('script',tags)
+        self.assertGreaterEqual(tags.count('circle'),3)
+        self.assertTrue(any('marker-end' in x.attrib for x in root.iter()))

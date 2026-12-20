@@ -35,3 +35,17 @@ class ProfileSelectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class SelectedProfileFallbackTests(unittest.TestCase):
+    def test_selected_alternative_checked_before_profile_fallback(self):
+        lead={'id':'lead','authors':['A','B']}
+        earlier={'id':'earlier','authors':['C','D']}
+        last={'id':'last','authors':['E','F']}
+        papers=[lead,earlier,last]
+        def history(paper):
+            paper['team_history']=[{'id':'prior1'},{'id':'prior2'}] if paper['id']=='earlier' else []
+            paper['individual_history']=[]
+        with patch.object(publish,'enrich_team_history',side_effect=history):
+            self.assertTrue(publish.select_profile_paper(papers,[]))
+        self.assertEqual(papers[0]['id'],'lead')
+        self.assertEqual(papers[-1]['id'],'earlier')

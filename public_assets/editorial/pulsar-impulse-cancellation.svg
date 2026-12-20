@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" role="img" aria-label="Three views of a neutron star: an upper impulse, a lower impulse, and both impulses together">
+ <defs>
+  <radialGradient id="star" cx="35%" cy="30%"><stop stop-color="#f9ebc8"/><stop offset=".55" stop-color="#db9560"/><stop offset="1" stop-color="#783f36"/></radialGradient>
+  <marker id="bluehead" viewBox="0 0 20 20" refX="18" refY="10" markerWidth="27" markerHeight="27" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 20 10 L 0 20 z" fill="#8ac9ea"/></marker>
+  <marker id="copperhead" viewBox="0 0 20 20" refX="18" refY="10" markerWidth="27" markerHeight="27" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0 L 20 10 L 0 20 z" fill="#efae7b"/></marker>
+ </defs>
+ <rect width="1600" height="600" fill="#10202e"/>
+ <path d="M 532 95 V 505 M 1066 95 V 505" stroke="#879aa3" stroke-width="2" opacity=".35"/>
+ <g fill="url(#star)" stroke="#f8d7a7" stroke-width="4">
+  <circle cx="265" cy="300" r="110"/><circle cx="800" cy="300" r="110"/><circle cx="1320" cy="300" r="110"/>
+ </g>
+ <g fill="#10202e" stroke="#f8d7a7" stroke-width="2"><circle cx="265" cy="300" r="5"/><circle cx="800" cy="300" r="5"/><circle cx="1320" cy="300" r="5"/></g>
+ <g fill="none" stroke="#8ac9ea" stroke-width="13" stroke-linecap="round" marker-end="url(#bluehead)">
+  <path d="M 28 252 H 162"/><path d="M 562 348 H 697"/>
+  <path d="M 1084 252 H 1217"/><path d="M 1084 348 H 1217"/>
+  <path d="M 1450 300 H 1565" stroke-width="17"/>
+ </g>
+ <g fill="none" stroke="#efae7b" stroke-width="9" stroke-linecap="round" marker-end="url(#copperhead)">
+  <path d="M 265 145 A 155 155 0 0 1 265 455"/>
+  <path d="M 800 145 A 155 155 0 0 0 800 455"/>
+ </g>
+</svg>
