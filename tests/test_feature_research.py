@@ -66,6 +66,20 @@ class FeatureResearchTests(unittest.TestCase):
                 publish.draft_with_feature_fallback([self.lead],[],False,['lead'])
         self.assertEqual(call.call_count,1)
 
+    def test_exhausted_feature_review_retries_narrow_lead(self):
+        lead=dict(self.lead, feature_question='Why?', feature_sources=[self.other])
+        with patch.object(publish,'draft_and_review',side_effect=[RuntimeError('Writer-reviewer loop exhausted without a verified edition'), 'verified']) as call:
+            self.assertEqual(publish.draft_with_feature_fallback([lead],[],False,['lead']),'verified')
+        self.assertEqual(call.call_count,2)
+        self.assertNotIn('feature_question',lead)
+
+    def test_quota_runtime_error_does_not_trigger_extra_attempt(self):
+        lead=dict(self.lead, feature_question='Why?', feature_sources=[self.other])
+        with patch.object(publish,'draft_and_review',side_effect=RuntimeError('quota exhausted')) as call:
+            with self.assertRaisesRegex(RuntimeError,'quota'):
+                publish.draft_with_feature_fallback([lead],[],False,['lead'])
+        self.assertEqual(call.call_count,1)
+
     def test_candidate_pool_exposes_originals_without_using_deck_as_evidence(self):
         prev=[{'articles':[{'source':dict(self.other,url='https://arxiv.org/abs/2612.22222'),'deck':'A related measurement'}]}]
         got=publish.feature_candidate_pool(self.lead,[],prev)
@@ -122,3 +136,15 @@ class FeatureResearchTests(unittest.TestCase):
         with patch.object(publish,'gateway_text',return_value=json.dumps(payload)):
             with self.assertRaisesRegex(ValueError,'unverified institutional profiles'):
                 publish.draft_articles([self.lead],[],False,assigned_kinds=['lead'])
+
+    def test_feature_rejects_source_not_in_candidate_pool_or_bibliography(self):
+        fake=dict(self.other,id='2612.99999',url='https://arxiv.org/abs/2612.99999',fulltext_excerpt=self.evidence*10)
+        data={'question':'What causes the observed orbit?','sources':[fake],'source_evidence_refs':[{'id':fake['id'],'quote':self.evidence}]}
+        with patch.object(publish,'run_bounded_editorial_worker',return_value=data):
+            self.assertFalse(publish.prepare_optional_feature(self.lead,[self.other],set()))
+        self.assertNotIn('feature_question',self.lead)
+
+    def test_feature_skips_when_remaining_time_is_too_short(self):
+        with patch.object(publish,'run_bounded_editorial_worker') as worker:
+            self.assertFalse(publish.prepare_optional_feature(self.lead,[self.other],set(),timeout=20))
+        worker.assert_not_called()

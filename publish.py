@@ -1035,6 +1035,13 @@ def draft_with_feature_fallback(papers, previous, has_people, kinds):
         return draft_and_review(papers, previous, has_people, assigned_kinds=kinds)
     except ProfileAuditTooShort:
         raise
+    except RuntimeError as exc:
+        if not papers[0].get('feature_question') or str(exc) != 'Writer-reviewer loop exhausted without a verified edition':
+            raise
+        print('Broader feature review exhausted; retrying as standard lead', file=sys.stderr)
+        papers[0].pop('feature_question', None)
+        papers[0].pop('feature_sources', None)
+        return draft_and_review(papers, previous, has_people, assigned_kinds=kinds)
     except (ValueError, KeyError, TypeError) as exc:
         if not papers[0].get('feature_question'):
             raise
