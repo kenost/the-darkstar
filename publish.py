@@ -1051,12 +1051,12 @@ def draft_with_feature_fallback(papers, previous, has_people, kinds):
         return draft_and_review(papers, previous, has_people, assigned_kinds=kinds)
 
 def create_image(prompt, destination):
-    instruction = ("Create a wide, evocative editorial illustration for the front page of a serious astrophysics newspaper. "
+    instruction = ("Create a clear schematic illustration for the front page of a serious astrophysics newspaper, prioritizing explanation over decoration. "
                    "Based on this research concept: " + prompt + ". "
-                   "Use plausible astronomical forms, deep ink blues, warm ivory and restrained copper highlights. "
+                   "Show only source-supported geometry; use simple comparative views if they clarify the concept. Do not exaggerate a star's flattening or imply a physical shape unsupported by the source. Use deep ink blues, warm ivory and restrained copper highlights. "
                    "No text, labels, charts, logos, people, or false implication that this is a telescope photograph. "
                    "Do not depict unseen forces or impulses as literal beams; avoid a supposed precise mechanics diagram that the renderer cannot verify. "
-                   "Painterly scientific illustration, landscape composition, strong central focal point.")
+                   "Simple scientific schematic, landscape composition; the caption must explain its visual conventions and limitations.")
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".darkstar-cover-", suffix=".png",
                                      delete=False) as handle:
