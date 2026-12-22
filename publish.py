@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 
 import requests
+from ops import arxiv_request_log
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
 from latex2mathml.converter import convert as latex_to_mathml
@@ -175,6 +176,7 @@ def arxiv_api_get(params, timeout):
     """Pace arXiv API requests and retry transient failures without ignoring Retry-After."""
     global _last_arxiv_api_request
     for attempt in range(3):
+        arxiv_request_log._attempt = attempt + 1
         if _last_arxiv_api_request is not None:
             delay = 3.0 - (time.monotonic() - _last_arxiv_api_request)
             if delay > 0:
@@ -1996,8 +1998,11 @@ def main():
 
 
 if __name__ == "__main__":
+    arxiv_request_log.begin()
     try:
         main()
     except Exception as exc:
         print(f"Publication stopped: {exc}", file=sys.stderr)
         sys.exit(1)
+    finally:
+        arxiv_request_log.summarize()
