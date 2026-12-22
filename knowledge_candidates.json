@@ -16,7 +16,10 @@
       "Hubble Space Telescope"
     ],
     "sources": [
-      "https://science.nasa.gov/mission/hubble/"
+      "https://science.nasa.gov/mission/hubble/",
+      "https://science.nasa.gov/mission/hubble/observatory/design/",
+      "https://science.nasa.gov/mission/hubble/observatory/design/optics/",
+      "https://science.nasa.gov/mission/hubble/observatory/design/instruments/"
     ]
   },
   "chandra": {
