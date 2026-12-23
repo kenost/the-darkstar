@@ -1397,7 +1397,7 @@ def article_html(article, issue_date, index, prefix="", heading_level=2):
     source = article["source"]
     background_links = "".join(f'<a href="{esc(CANONICAL_BASE)}knowledge/{slug}/">Background: {esc(entry["title"])} →</a>'
                                for slug, entry in KNOWLEDGE.items()
-                               if any(re.search(r"(?<![\w])" + re.escape(alias) + r"(?![\w])", article.get("title", "") + " " + article.get("body", ""), re.I) for alias in entry["aliases"]))
+                               if knowledge_mentioned(slug, entry, article.get("title", "") + " " + article.get("body", "")))
     background_links += "".join(f'<a href="{esc(CANONICAL_BASE)}guides/{slug}/">'
                                f'Background: {esc(GUIDES[slug]["title"])} →</a>'
                                for slug in article_guides(article))
@@ -1540,6 +1540,18 @@ def validate_knowledge_entry(slug, entry):
         raise ValueError("Invalid knowledge sources")
 
 
+def knowledge_mentioned(slug, entry, prose):
+    """Use explicit aliases, with a contextual guard for the ambiguous surname Webb."""
+    for alias in entry['aliases']:
+        for match in re.finditer(r'(?<!\w)' + re.escape(alias) + r'(?!\w)', prose, re.I):
+            if slug == 'james-webb-space-telescope' and alias.casefold() == 'webb':
+                context = prose[max(0, match.start()-100):match.end()+100]
+                if not re.search(r'telescope|observator|jwst|infrared|high.redshift|galax', context, re.I):
+                    continue
+            return True
+    return False
+
+
 def render_knowledge(slug=None):
     if slug is None:
         cards = "".join(f'<a href="{esc(CANONICAL_BASE)}knowledge/{esc(key)}/"><strong>{esc(item["title"])}</strong><span>{esc(item["description"])}</span></a>' for key, item in KNOWLEDGE.items())
@@ -1558,7 +1570,7 @@ def render_knowledge(slug=None):
     sections = ''.join(render_section(section) for section in entry['sections'])
     sources = "".join(f'<li><a href="{esc(source["url"])}" rel="noopener noreferrer">{esc(source["title"])}</a></li>' for source in entry["sources"] if urlparse(source["url"]).scheme == "https")
     prose = ' '.join(p for section in entry['sections'] for p in section['paragraphs'])
-    related = [(key, other) for key, other in KNOWLEDGE.items() if key != slug and any(re.search(r'(?<!\w)' + re.escape(alias) + r'(?!\w)', prose, re.I) for alias in other['aliases'])]
+    related = [(key, other) for key, other in KNOWLEDGE.items() if key != slug and knowledge_mentioned(key, other, prose)]
     background = ('<section><h2>Related background</h2><ul>' + ''.join(f'<li><a href="{esc(CANONICAL_BASE)}knowledge/{esc(key)}/">{esc(other["title"])}</a></li>' for key, other in related) + '</ul></section>') if related else ''
     body = f'<main class="guide-page"><p><a href="{esc(CANONICAL_BASE)}knowledge/">← Knowledge library</a></p><h1>{esc(entry["title"])}</h1><p class="guide-dek">{esc(entry["description"])}</p>{sections}{background}<section><h2>Sources</h2><ul>{sources}</ul></section></main>'
     return guide_shell(entry["title"], entry["description"], CANONICAL_BASE + "knowledge/" + slug + "/", body, entry["updated"])

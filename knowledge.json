@@ -162,5 +162,99 @@
         "url": "https://www.esa.int/articles/about-us/directorates/operations/what-are-lagrange-points"
       }
     ]
+  },
+  "james-webb-space-telescope": {
+    "title": "How the James Webb Space Telescope sees in infrared",
+    "description": "Webb’s segmented mirror gathers faint light from the sky, while its five-layer sunshield reduces the infrared background from the observatory itself. Four instruments turn the collected light into images and spectra.",
+    "aliases": [
+      "James Webb Space Telescope",
+      "Webb Space Telescope",
+      "Webb telescope",
+      "JWST",
+      "Webb"
+    ],
+    "sections": [
+      {
+        "title": "Why look beyond visible red?",
+        "paragraphs": [
+          "The James Webb Space Telescope observes distant galaxies as they were when their light began its journey to us. Some of that light has taken more than 13 billion years to arrive. Along the way its wavelengths have stretched, so light that began at shorter wavelengths now reaches Webb in the infrared, beyond the red end of human vision.",
+          "A nearby disk of debris around a star can be an infrared target for a different reason: its cool material emits much of its light in the mid-infrared to begin with. Webb can also look into dusty regions where stars and planets are forming. For all these observations, the telescope faces the same difficulty. A large mirror gathers more light, but a warm mirror emits infrared light of its own, which can overwhelm the signal astronomers want to measure."
+        ]
+      },
+      {
+        "title": "Eighteen segments, one focus",
+        "paragraphs": [
+          "Webb’s primary mirror spans 6.5 meters, too wide to fit inside its launch rocket. Its 18 hexagonal segments fit closely together to form a roughly circular surface. Two wings, each carrying three segments, folded back for launch. Each segment measures 1.32 meters between opposite flat edges. Its beryllium body is light, strong and holds its shape in the cold; a gold coating about 100 nanometers thick improves its reflection of infrared light.",
+          "Unfolding the wings did not, by itself, make a working mirror. Once the optics had cooled, engineers used 18 out-of-focus images of a single star, one from each segment, to calculate how to bring the segments to a common focus. Six actuators behind each segment adjust its position and orientation; a seventh changes its curvature. The process aligns the segments to within tens of nanometers. The team repeats alignment measurements during the mission.",
+          "Light gathered by the concave primary travels first to the round, convex secondary mirror held out in front of it. The secondary reflects the light back to a third mirror, which corrects astigmatism and flattens the surface of best focus. That keeps a wider patch of sky sharp across a flat detector. A fourth, flat fine-steering mirror directs the light into the instrument module behind the primary."
+        ]
+      },
+      {
+        "title": "An orbit that makes shade possible",
+        "paragraphs": [
+          "Webb orbits the Sun, not Earth. It travels around the second Sun–Earth Lagrange point, L2, roughly 1.5 million kilometers beyond Earth in the direction away from the Sun. There, the combined pull of Earth and the Sun allows Webb to keep pace with Earth through the year. Webb loops around L2 about once every six months rather than sitting at the point itself. Small periodic thrusts keep it from drifting away.",
+          "The orbit keeps Webb out of Earth’s and the Moon’s shadows. Instead, it carries its own shade: the Sun, Earth and Moon stay on the same side of the observatory, where a single shield can screen all three. This also limits where Webb can point at a given moment. The shield must remain between those bodies and the optics.",
+          "Deployed, the shield measures about 21 by 14 meters. It consists of five sheets of aluminum-coated Kapton film, separated by vacuum gaps rather than stacked in contact. The gaps widen toward the edges, letting heat radiate out to space. The shield also separates the mirrors from warm spacecraft equipment. In its shade, the telescope cools passively to below 50 kelvin. Keeping the temperature steady protects the focus: expansion or contraction could disturb the segments’ alignment.",
+          "The instruments do not all operate at the same temperature. Passive cooling brings the near-infrared instruments to about 39 kelvin. The Mid-Infrared Instrument needs its detectors colder still to measure faint signals at longer wavelengths. A dedicated helium refrigerator, or cryocooler, takes them down to about 7 kelvin."
+        ]
+      },
+      {
+        "title": "NIRCam and NIRSpec: finding galaxies and reading their light",
+        "paragraphs": [
+          "The Near Infrared Camera (NIRCam) images adjacent patches of sky with two nearly identical modules. Inside each, a beam splitter sorts light by wavelength, feeding two channels simultaneously: 0.6–2.3 and 2.4–5.0 micrometers. The shortest wavelengths reach into visible red. Filters let astronomers compare a galaxy’s brightness in different wavelength bands. NIRCam also provides the star images used to measure errors in the primary mirror’s alignment.",
+          "Where an image shows the distribution of light on the sky, a spectrum shows how brightness varies with wavelength. Atoms and molecules imprint distinctive lines on a spectrum, giving astronomers evidence of an object’s composition. The Near-Infrared Spectrograph (NIRSpec) can record separate spectra of about 100 targets or locations in the same observation. A grid of roughly 248,000 individually controlled microshutters admits light from selected positions and blocks unwanted light. Especially faint galaxies can require hundreds of hours of observing time to yield a spectrum. When several suitable targets fall together in the array’s field, NIRSpec can collect their light during the same observing time instead of measuring each in turn.",
+          "For a different question, NIRSpec can concentrate on one extended object. Its integral field unit records a spectrum at each sampled position. Astronomers can then examine how composition or motion varies across a galaxy rather than averaging its light into a single spectrum."
+        ]
+      },
+      {
+        "title": "NIRISS and the guide sensor: resolving close neighbors and holding steady",
+        "paragraphs": [
+          "The Near Infrared Imager and Slitless Spectrograph (NIRISS) works from 0.6 to 5 micrometers. It can spread the light of many galaxies into spectra without selecting them through individual slits. It can also follow one bright star as a planet crosses in front of it, measuring changes in the spectrum to investigate the planet’s atmosphere.",
+          "For bright objects close together on the sky, NIRISS can place a metal mask with seven hexagonal openings in the light path. The mask blocks light outside those openings. Light passing through them combines to reveal fine detail, helping distinguish neighboring sources. The Fine Guidance Sensor (FGS) has a separate job: it locks onto a guide star so Webb can hold its pointing steady while a science instrument makes its measurement."
+        ]
+      },
+      {
+        "title": "MIRI: mapping cooler material",
+        "paragraphs": [
+          "The Mid-Infrared Instrument (MIRI) extends Webb’s reach to longer wavelengths, but its coverage depends on the measurement. Nine broad imaging filters sample bands from 5.6 to 25.5 micrometers; they do not produce a continuous spectrum. Its low-resolution spectroscopy covers 5–12 micrometers, while its medium-resolution integral field unit maps spectra across a small field from 4.9 to 28.8 micrometers.",
+          "Consider a debris disk next to a much brighter star. Even where the disk emits strongly, the star can make it difficult to distinguish. MIRI can suppress the starlight with a coronagraph to reveal fainter material nearby. In a star-forming region, its integral field unit answers a different question: not just where the material glows, but how its temperature and composition vary from place to place."
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "title": "NASA Science: Webb Overview",
+        "url": "https://science.nasa.gov/mission/webb/about-overview/"
+      },
+      {
+        "title": "NASA Science: Webb’s Mirrors",
+        "url": "https://science.nasa.gov/mission/webb/webbs-mirrors/"
+      },
+      {
+        "title": "NASA Science: Webb’s Orbit",
+        "url": "https://science.nasa.gov/mission/webb/orbit/"
+      },
+      {
+        "title": "NASA Science: Webb’s Sunshield",
+        "url": "https://science.nasa.gov/mission/webb/webbs-sunshield/"
+      },
+      {
+        "title": "NASA Science: Near Infrared Camera (NIRCam)",
+        "url": "https://science.nasa.gov/mission/webb/nircam/"
+      },
+      {
+        "title": "NASA Science: Near-Infrared Spectrograph (NIRSpec)",
+        "url": "https://science.nasa.gov/mission/webb/nirspec/"
+      },
+      {
+        "title": "NASA Science: Fine Guidance Sensor / Near Infrared Imager and Slitless Spectrograph (FGS/NIRISS)",
+        "url": "https://science.nasa.gov/mission/webb/fine-guidance-sensor-near-infrared-imager-and-slitless-spectrograph-fgs-niriss/"
+      },
+      {
+        "title": "NASA Science: Mid-Infrared Instrument (MIRI)",
+        "url": "https://science.nasa.gov/mission/webb/mid-infrared-instrument-miri/"
+      }
+    ],
+    "updated": "2026-12-23"
   }
 }

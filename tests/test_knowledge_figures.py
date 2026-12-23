@@ -88,3 +88,11 @@ class GaiaLagrangeContentTests(unittest.TestCase):
         self.assertIn('384,000 kilometres',prose)
         self.assertTrue(any(s.get('figure',{}).get('name')=='gaia-sun-earth-l2.svg' for s in gaia['sections']))
         self.assertIn('Lagrange point',content['lagrange-points']['aliases'])
+
+class WebbDisambiguationTests(unittest.TestCase):
+    def test_explicit_alias_and_contextual_short_name(self):
+        entry={'aliases':['James Webb Space Telescope','JWST','Webb']}
+        slug='james-webb-space-telescope'
+        self.assertTrue(publish.knowledge_mentioned(slug,entry,'JWST observed an object.'))
+        self.assertTrue(publish.knowledge_mentioned(slug,entry,'The team studied Webb’s high-redshift galaxy luminosities.'))
+        self.assertFalse(publish.knowledge_mentioned(slug,entry,'Researcher Jane Webb calculated the figure.'))
