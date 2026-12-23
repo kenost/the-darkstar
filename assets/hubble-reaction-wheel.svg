@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+<rect width="1200" height="700" fill="#f4efe4"/>
+<!-- Conceptual spacecraft body and single internal wheel, face-on -->
+<rect x="320" y="130" width="560" height="440" rx="90" fill="#e2e4de" stroke="#193b50" stroke-width="13"/>
+<rect x="125" y="235" width="180" height="230" rx="6" fill="#6b8491" stroke="#193b50" stroke-width="10"/>
+<rect x="895" y="235" width="180" height="230" rx="6" fill="#6b8491" stroke="#193b50" stroke-width="10"/>
+<g stroke="#d5e0dc" stroke-width="5"><path d="M185 240 V460 M245 240 V460 M130 310 H300 M130 385 H300"/><path d="M955 240 V460 M1015 240 V460 M900 310 H1070 M900 385 H1070"/></g>
+<circle cx="600" cy="350" r="116" fill="#b9cbc7" stroke="#193b50" stroke-width="12"/>
+<circle cx="600" cy="350" r="22" fill="#193b50"/>
+<path d="M600 245 V455 M495 350 H705" fill="none" stroke="#8aa8a6" stroke-width="8"/>
+<!-- wheel clockwise -->
+<path d="M530 280 A100 100 0 0 1 685 305" fill="none" stroke="#bb6c41" stroke-width="14" stroke-linecap="round"/>
+<path d="M666 300 L701 293 L691 328 Z" fill="#bb6c41"/>
+<!-- spacecraft counterclockwise -->
+<path d="M960 115 A440 300 0 0 0 505 50" fill="none" stroke="#426e78" stroke-width="13" stroke-linecap="round"/>
+<path d="M518 30 L486 55 L525 66 Z" fill="#426e78"/>
+</svg>
