@@ -67,3 +67,24 @@ class SafeWorkerOutputTests(unittest.TestCase):
             publish.add_optional_knowledge_figures(item,120)
             self.assertFalse((Path(d)/'assets'/name).exists())
             self.assertNotIn('figure',item['entry']['sections'][0])
+
+class KnowledgeRelatedTests(unittest.TestCase):
+    def test_related_library_links_exclude_self(self):
+        from unittest.mock import patch
+        a={'title':'Gaia','description':'Gaia observations','updated':'2026-12-23','aliases':['Gaia'],'sections':[{'title':'Orbit','paragraphs':['Gaia observed near the Sun–Earth Lagrange point.']}],'sources':[{'title':'NASA','url':'https://example.org'}]}
+        b={'title':'Lagrange points','description':'Orbital points','updated':'2026-12-23','aliases':['Lagrange point','Lagrange points'],'sections':[{'title':'Points','paragraphs':['A spacecraft can orbit nearby.']}],'sources':[{'title':'NASA','url':'https://example.org'}]}
+        with patch.dict(publish.KNOWLEDGE,{'gaia-test':a,'lagrange-test':b},clear=True): page=publish.render_knowledge('gaia-test')
+        self.assertIn('knowledge/lagrange-test/',page)
+        self.assertNotIn('knowledge/gaia-test/">Gaia</a>',page)
+
+class GaiaLagrangeContentTests(unittest.TestCase):
+    def test_gaia_geometry_and_history_in_curated_library(self):
+        import json
+        from pathlib import Path
+        content=json.loads((Path(__file__).resolve().parents[1]/'knowledge.json').read_text())
+        gaia=content['gaia']; prose=' '.join(p for s in gaia['sections'] for p in s['paragraphs'])
+        self.assertIn('15 January 2025',prose)
+        self.assertIn('no longer observing near L2',prose)
+        self.assertIn('384,000 kilometres',prose)
+        self.assertTrue(any(s.get('figure',{}).get('name')=='gaia-sun-earth-l2.svg' for s in gaia['sections']))
+        self.assertIn('Lagrange point',content['lagrange-points']['aliases'])

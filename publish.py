@@ -1557,7 +1557,10 @@ def render_knowledge(slug=None):
         return f'<section><h2>{esc(section["title"])}</h2>' + ''.join(f'<p>{esc(p)}</p>' for p in section['paragraphs']) + visual + '</section>'
     sections = ''.join(render_section(section) for section in entry['sections'])
     sources = "".join(f'<li><a href="{esc(source["url"])}" rel="noopener noreferrer">{esc(source["title"])}</a></li>' for source in entry["sources"] if urlparse(source["url"]).scheme == "https")
-    body = f'<main class="guide-page"><p><a href="{esc(CANONICAL_BASE)}knowledge/">← Knowledge library</a></p><h1>{esc(entry["title"])}</h1><p class="guide-dek">{esc(entry["description"])}</p>{sections}<section><h2>Sources</h2><ul>{sources}</ul></section></main>'
+    prose = ' '.join(p for section in entry['sections'] for p in section['paragraphs'])
+    related = [(key, other) for key, other in KNOWLEDGE.items() if key != slug and any(re.search(r'(?<!\w)' + re.escape(alias) + r'(?!\w)', prose, re.I) for alias in other['aliases'])]
+    background = ('<section><h2>Related background</h2><ul>' + ''.join(f'<li><a href="{esc(CANONICAL_BASE)}knowledge/{esc(key)}/">{esc(other["title"])}</a></li>' for key, other in related) + '</ul></section>') if related else ''
+    body = f'<main class="guide-page"><p><a href="{esc(CANONICAL_BASE)}knowledge/">← Knowledge library</a></p><h1>{esc(entry["title"])}</h1><p class="guide-dek">{esc(entry["description"])}</p>{sections}{background}<section><h2>Sources</h2><ul>{sources}</ul></section></main>'
     return guide_shell(entry["title"], entry["description"], CANONICAL_BASE + "knowledge/" + slug + "/", body, entry["updated"])
 
 
