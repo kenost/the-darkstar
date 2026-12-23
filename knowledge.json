@@ -134,7 +134,12 @@
         "paragraphs": [
           "L1 lies between the two large bodies; L2 lies beyond the smaller body; and L3 lies on the far side of the larger one. L4 and L5 complete equilateral triangles with the two bodies: one leads the smaller body along its orbit and the other follows.",
           "The three points on the connecting line are unstable: a small displacement can grow, so a spacecraft operating near L1 or L2 needs course corrections. L4 and L5 can be stable to small disturbances in the idealized model when the larger body is sufficiently more massive than the smaller one. Real systems are affected by additional bodies and other forces."
-        ]
+        ],
+        "figure": {
+          "name": "lagrange-five-points.svg",
+          "alt": "Five points arranged around a large and a smaller body; three lie on the line through both bodies and two complete equilateral triangles.",
+          "caption": "A simplified Sun–Earth example: the large orange circle is the Sun and the smaller blue circle is Earth. Of the copper points on the line, L1 lies between them, L2 beyond Earth and L3 beyond the Sun. The teal points complete equilateral triangles: L4 leads Earth in the direction of the blue orbital arrow; L5 follows. Positions near Earth and body sizes are deliberately exaggerated and not to scale."
+        }
       },
       {
         "title": "Why astronomers use the Sun–Earth L2 region",
