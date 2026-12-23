@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+<rect width="1200" height="700" fill="#f4efe4"/>
+<g transform="translate(150 0)">
+<!-- Idealized orbit and equilateral-triangle construction -->
+<circle cx="400" cy="350" r="300" fill="none" stroke="#9aa7a7" stroke-width="4" stroke-dasharray="12 12"/>
+<path d="M400 350 L550 90 L700 350 L550 610 Z" fill="none" stroke="#b5bfbb" stroke-width="4" stroke-dasharray="10 11"/>
+<path d="M80 350 H785" fill="none" stroke="#d7d2c8" stroke-width="3"/>
+<!-- larger mass and smaller mass -->
+<circle cx="400" cy="350" r="37" fill="#c78243" stroke="#8c532d" stroke-width="5"/>
+<circle cx="700" cy="350" r="15" fill="#3e7994" stroke="#193b50" stroke-width="4"/>
+<!-- Five schematic Lagrange points: collinear three in copper, triangular two in teal -->
+<circle cx="640" cy="350" r="10" fill="#aa5936"/><circle cx="760" cy="350" r="10" fill="#aa5936"/><circle cx="100" cy="350" r="10" fill="#aa5936"/>
+<circle cx="550" cy="90" r="10" fill="#26757a"/><circle cx="550" cy="610" r="10" fill="#26757a"/>
+<!-- smaller body's counterclockwise motion, as seen on diagram -->
+<path d="M698 300 Q690 245 673 212" fill="none" stroke="#3e7994" stroke-width="6" stroke-linecap="round"/>
+<path d="M664 222 L667 198 L686 212 Z" fill="#3e7994"/>
+</g>
+</svg>
