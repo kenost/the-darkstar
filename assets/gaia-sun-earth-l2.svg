@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+<rect width="1200" height="700" fill="#f4efe4"/>
+<!-- sunlight, Sun far off frame left -->
+<path d="M35 155 H220 M35 350 H220 M35 545 H220" stroke="#c47a3e" stroke-width="9" fill="none"/>
+<path d="M198 140 L223 155 L198 170 Z M198 335 L223 350 L198 365 Z M198 530 L223 545 L198 560 Z" fill="#c47a3e"/>
+<!-- Moon orbit depicted as arbitrary instantaneous configuration -->
+<circle cx="390" cy="350" r="91" fill="none" stroke="#88999a" stroke-width="5" stroke-dasharray="12 12"/>
+<circle cx="390" cy="350" r="42" fill="#467b92" stroke="#193b50" stroke-width="6"/>
+<path d="M372 320 Q390 308 401 325 L394 341 378 341 369 353 352 349 Q353 331 372 320 M406 355 L421 346 428 359 420 377 407 382 398 369 Z" fill="#b7c8aa"/>
+<circle cx="390" cy="259" r="11" fill="#b6b4af" stroke="#637178" stroke-width="3"/>
+<!-- conceptual enlarged halo around Sun–Earth L2 -->
+<ellipse cx="745" cy="350" rx="115" ry="155" fill="none" stroke="#527887" stroke-width="6" stroke-dasharray="16 12"/>
+<path d="M733 338 L757 362 M757 338 L733 362" stroke="#193b50" stroke-width="7" stroke-linecap="round"/>
+<!-- symbolic spacecraft on halo, not a measured position -->
+<g transform="translate(824 240) rotate(25)"><rect x="-16" y="-11" width="32" height="22" rx="3" fill="#274d5e"/><path d="M-36 -16 H-19 V16 H-36 Z M19 -16 H36 V16 H19 Z" fill="#7a9eaa" stroke="#274d5e" stroke-width="3"/><circle r="4" fill="#f4efe4"/></g>
+</svg>
