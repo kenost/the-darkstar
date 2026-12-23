@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+<rect width="1200" height="700" fill="#f4efe4"/>
+<!-- Optical tube is schematic and cut away; open at left -->
+<path d="M300 115 H835 M300 585 H835" fill="none" stroke="#334957" stroke-width="18" stroke-linecap="round"/>
+<!-- Primary concave mirror shown in section with opening at center -->
+<path d="M835 115 Q900 210 910 321 M910 379 Q900 490 835 585" fill="none" stroke="#193b50" stroke-width="25" stroke-linecap="round"/>
+<!-- Secondary convex mirror, reflected surface facing right -->
+<path d="M315 260 Q370 350 315 440" fill="none" stroke="#193b50" stroke-width="19" stroke-linecap="round"/>
+<path d="M285 130 L320 260 M285 570 L320 440" fill="none" stroke="#8d9b9e" stroke-width="8"/>
+<!-- Instrument behind primary -->
+<rect x="980" y="300" width="140" height="100" rx="8" fill="#526b79"/><rect x="1010" y="325" width="35" height="50" fill="#ddcaae"/>
+<!-- Incoming rays; arrows directed right -->
+<path d="M55 180 H854 M55 520 H854" fill="none" stroke="#bc6c40" stroke-width="7"/>
+<path d="M225 168 l22 12 -22 12 M225 508 l22 12 -22 12" fill="#bc6c40"/>
+<!-- Reflected paths toward secondary, then through opening -->
+<path d="M854 180 L350 312 L1008 345 M854 520 L350 388 L1008 355" fill="none" stroke="#bc6c40" stroke-width="7" stroke-linejoin="round"/>
+<path d="M590 240 L614 230 L610 247 Z M590 460 L610 453 L614 470 Z M735 320 l22 12 -22 12 M735 380 l22 -12 -22 -12" fill="#bc6c40"/>
+</svg>

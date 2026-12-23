@@ -1100,7 +1100,7 @@ def create_svg_cover(prompt, destination, diagram=False):
                        "of the physical regions in the prompt. It must read as a picture, not a summary of prose: "
                        "NO text, labels, lettering, numbered steps, callout boxes, flowchart arrows, tables, "
                        "grids, or prose-filled infographic panels. A simple side-by-side comparison is allowed when "
-                       "the prompt requires it; draw no text in either panel. Show only what the concept warrants; no invented "
+                       "the prompt requires it; draw no text in either panel. Arrows are permitted solely to represent physical directions such as light rays, rotation or motion, where source-supported. Show only what the concept warrants; no invented "
                        "measurements, scales or data points. Cream background, dark navy lines and restrained "
                        "copper accents, 1200x700 wide viewBox. No people, logos, or photographic pretence. "
                        "Return ONLY valid SVG XML. ")
@@ -1532,6 +1532,10 @@ def validate_knowledge_entry(slug, entry):
         raise ValueError("Knowledge entry needs curated aliases")
     if not isinstance(entry.get("sections"), list) or not entry["sections"] or any(not isinstance(x, dict) or not isinstance(x.get("title"), str) or not isinstance(x.get("paragraphs"), list) or not x["paragraphs"] or any(not isinstance(p, str) or not p.strip() for p in x["paragraphs"]) for x in entry["sections"]):
         raise ValueError("Invalid knowledge sections")
+    for section in entry['sections']:
+        figure = section.get('figure')
+        if figure is not None and (not isinstance(figure, dict) or not re.fullmatch(r'[a-z0-9][a-z0-9-]*\.svg', str(figure.get('name', ''))) or any(not isinstance(figure.get(k), str) or not figure[k].strip() for k in ('alt', 'caption'))):
+            raise ValueError('Invalid knowledge figure')
     if not isinstance(entry.get("sources"), list) or not entry["sources"] or any(not isinstance(x, dict) or not isinstance(x.get("title"), str) or urlparse(x.get("url", "")).scheme != "https" for x in entry["sources"]):
         raise ValueError("Invalid knowledge sources")
 
@@ -1545,7 +1549,13 @@ def render_knowledge(slug=None):
         raise ValueError("Invalid knowledge entry")
     entry = KNOWLEDGE[slug]
     validate_knowledge_entry(slug, entry)
-    sections = "".join(f'<section><h2>{esc(section["title"])}</h2>' + "".join(f'<p>{esc(p)}</p>' for p in section["paragraphs"]) + '</section>' for section in entry["sections"])
+    def render_section(section):
+        figure = section.get('figure')
+        visual = ''
+        if figure and (SITE / 'assets' / figure['name']).is_file():
+            visual = f'<figure class="research-visual"><img loading="lazy" src="{esc(CANONICAL_BASE)}assets/{esc(figure["name"])}" alt="{esc(figure["alt"])}"><figcaption>{esc(figure["caption"])}</figcaption></figure>'
+        return f'<section><h2>{esc(section["title"])}</h2>' + ''.join(f'<p>{esc(p)}</p>' for p in section['paragraphs']) + visual + '</section>'
+    sections = ''.join(render_section(section) for section in entry['sections'])
     sources = "".join(f'<li><a href="{esc(source["url"])}" rel="noopener noreferrer">{esc(source["title"])}</a></li>' for source in entry["sources"] if urlparse(source["url"]).scheme == "https")
     body = f'<main class="guide-page"><p><a href="{esc(CANONICAL_BASE)}knowledge/">← Knowledge library</a></p><h1>{esc(entry["title"])}</h1><p class="guide-dek">{esc(entry["description"])}</p>{sections}<section><h2>Sources</h2><ul>{sources}</ul></section></main>'
     return guide_shell(entry["title"], entry["description"], CANONICAL_BASE + "knowledge/" + slug + "/", body, entry["updated"])
@@ -1767,7 +1777,7 @@ def run_concept_worker(articles, knowledge, guides, date, papers, timeout):
 
 
 def run_bounded_editorial_worker(module, payload, timeout):
-    if module not in ('ops.discover_knowledge', 'ops.feature_research'):
+    if module not in ('ops.discover_knowledge', 'ops.feature_research', 'ops.knowledge_visuals'):
         raise ValueError('Unknown editorial worker')
     process = subprocess.Popen([sys.executable, '-m', module], cwd=ROOT,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -1881,6 +1891,46 @@ def discover_optional_knowledge(articles, existing_entry, date, papers=None, tim
         return None
 
 
+def add_optional_knowledge_figures(item, timeout):
+    """Only attach locally rendered and independently visually reviewed schematics."""
+    if not item or timeout < 45:
+        return
+    entry, slug = item['entry'], item['slug']
+    try:
+        data = run_bounded_editorial_worker('ops.knowledge_visuals', {'entry': entry, 'slug': slug}, min(timeout, 240))
+        rows = data.get('figures', [])
+        if not isinstance(rows, list) or len(rows) > 2:
+            raise ValueError('Invalid figure output')
+        candidate = dict(entry, sections=[dict(section) for section in entry['sections']])
+        staged = []
+        for row in rows:
+            index = row.get('section')
+            figure = row.get('figure')
+            if type(index) is not int or not 0 <= index < len(candidate['sections']) or candidate['sections'][index].get('figure'):
+                raise ValueError('Invalid figure section')
+            name = figure.get('name', '') if isinstance(figure, dict) else ''
+            if not re.fullmatch(r'knowledge-' + re.escape(slug) + r'-[0-9a-f]{12}\.svg', name):
+                raise ValueError('Invalid figure name')
+            svg = row.get('svg')
+            if not isinstance(svg, str) or len(svg.encode('utf-8')) > 60000 or '<!DOCTYPE' in svg.upper() or '<!ENTITY' in svg.upper():
+                raise ValueError('Invalid figure data')
+            tree = ET.fromstring(svg)
+            tags = {'svg','g','rect','circle','ellipse','path','line','polyline','polygon','defs','linearGradient','radialGradient','stop'}
+            attrs = {'viewBox','width','height','fill','stroke','stroke-width','opacity','cx','cy','r','rx','ry','x','y','x1','x2','y1','y2','d','points','transform','offset','stop-color','stop-opacity','gradientUnits','gradientTransform','id','stroke-linecap','stroke-linejoin','fill-rule','stroke-dasharray','stroke-dashoffset','stroke-opacity','fill-opacity','preserveAspectRatio','vector-effect'}
+            if tree.tag.split('}')[-1] != 'svg' or any(element.tag.split('}')[-1] not in tags or any(key.split('}')[-1] not in attrs or 'http' in value.lower() or 'data:' in value.lower() for key,value in element.attrib.items()) for element in tree.iter()):
+                raise ValueError('Unsafe figure data')
+            candidate['sections'][index]['figure'] = figure
+            validate_knowledge_entry(slug, candidate)
+            staged.append((name, svg))
+        (SITE / 'assets').mkdir(parents=True, exist_ok=True)
+        for name, svg in staged:
+            with (SITE / 'assets' / name).open('x', encoding='utf-8') as output:
+                output.write(svg)
+        entry['sections'] = candidate['sections']
+    except Exception as exc:
+        print(f'Knowledge schematics skipped ({type(exc).__name__}): {clean(str(exc))[:180]}', file=sys.stderr)
+
+
 def main():
     run_started = time.monotonic()
     parser = argparse.ArgumentParser()
@@ -1955,6 +2005,8 @@ def main():
         articles[-1]["photo"] = available_people_photo(papers[-1])
     remaining = max(0, 16 * 60 - (time.monotonic() - run_started))
     knowledge_entry = discover_optional_knowledge(articles, knowledge_entry, args.date, papers=papers, timeout=remaining)
+    remaining = max(0, 16 * 60 - (time.monotonic() - run_started))
+    add_optional_knowledge_figures(knowledge_entry, remaining)
     cover = SITE / "assets" / f"{args.date}-cover.png"
     cover_credit = "AI-generated editorial illustration"
     if args.cover_file:
