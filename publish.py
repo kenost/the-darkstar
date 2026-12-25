@@ -23,6 +23,7 @@ from urllib.parse import urlparse
 
 import requests
 from ops import arxiv_request_log
+from ops import selection_audit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
 from latex2mathml.converter import convert as latex_to_mathml
@@ -152,21 +153,34 @@ def prior_issues():
     return sorted((json.loads(p.read_text()) for p in ISSUES.glob("*.json")), key=lambda x: x["date"], reverse=True)
 
 
-def paper_in_scope(title, abstract):
-    """Keep the daily feed on compact remnants and explicitly named alternatives."""
+def scope_decision(title, abstract):
+    """Return a conservative, explainable compact-object scope decision."""
     title = title.lower()
-    abstract = abstract.lower()[:450]
+    abstract = abstract.lower()
     objects = (r"black[ -]holes?|neutron[ -]stars?|white[ -]dwarfs?|pulsars?|magnetars?|"
                r"quark[ -]stars?|strange[ -]stars?|boson[ -]stars?|proca[ -]stars?|gravastars?")
     if re.search(objects, title):
-        return True
+        return True, 'named_compact_object_in_title'
+    if re.search(r'\bblack[ -]bounces?\b|\bfuzzballs?\b', title):
+        return True, 'named_compact_spacetime_in_title'
     if re.search(r"(?:exotic|horizonless)[ -]compact[ -]objects?", title):
-        return bool(re.search(r"quark[ -]stars?|strange[ -]stars?|boson[ -]stars?|proca[ -]stars?|gravastars?", abstract))
+        if re.search(r"quark[ -]stars?|strange[ -]stars?|boson[ -]stars?|proca[ -]stars?|gravastars?", abstract):
+            return True, 'named_alternative_in_abstract'
     if re.search(r"gravitational[ -]waves?|compact[ -]binar", title):
-        return bool(re.search(objects, abstract))
+        if re.search(objects, abstract):
+            return True, 'compact_object_gravitational_waves'
     if re.search(r"cataclysmic[ -]variables?|\bnovae?\b", title):
-        return bool(re.search(r"white[ -]dwarfs?", abstract))
-    return False
+        if re.search(r"white[ -]dwarfs?", abstract):
+            return True, 'white_dwarf_in_abstract'
+    theory = r'\bhorizons?\b|hawking|entropy|thermodynamics|quantum|semiclassical|semi-classical|spacetime|space-time|wormholes?|\bgravity\b|gravitational|relativity|scalarization|holograph|information paradox|singularit'
+    context = objects + r'|black[ -]bounces?|fuzzballs?|(?:exotic|horizonless|ultracompact|ultra-compact)[ -]compact[ -]objects?'
+    if re.search(theory, title) and re.search(context, abstract):
+        return True, 'theory_title_with_compact_object_context'
+    return False, 'outside_compact_object_scope'
+
+
+def paper_in_scope(title, abstract):
+    return scope_decision(title, abstract)[0]
 
 
 _last_arxiv_api_request = None
@@ -218,10 +232,11 @@ def fetch_papers():
     # without letting an optional white-dwarf lookup block the whole edition.
     queries = (("cat:astro-ph.HE OR cat:gr-qc", 250, True),
                ('cat:astro-ph.SR AND (ti:"white dwarf" OR ti:"white dwarfs" OR ti:"cataclysmic variable" OR ti:nova OR ti:novae)', 120, False),
-               ('cat:hep-th AND (ti:"quark star" OR ti:"strange star" OR ti:"boson star" OR ti:"proca star" OR ti:gravastar)', 80, False))
+               ('cat:hep-th AND (ti:"quark star" OR ti:"strange star" OR ti:"boson star" OR ti:"proca star" OR ti:gravastar OR ti:"black hole" OR ti:"black holes" OR ti:"black bounce" OR ti:"black bounces" OR ti:fuzzball OR ti:fuzzballs OR ti:wormhole OR ti:wormholes OR ti:"Hawking radiation" OR ti:"event horizon" OR ti:"event horizons")', 120, False))
     papers = []
     seen = set()
     for query, maximum, required in queries:
+        selection_audit.record('feed_start', query=query, maximum=maximum, required=required)
         params = {"search_query": query, "start": 0, "max_results": maximum,
                   "sortBy": "submittedDate", "sortOrder": "descending"}
         try:
@@ -229,21 +244,34 @@ def fetch_papers():
             response.raise_for_status()
             feed = ET.fromstring(response.content)
         except (requests.RequestException, ET.ParseError) as exc:
+            selection_audit.record('feed_error', query=query, required=required, error_type=type(exc).__name__)
             if required:
                 raise
             print(f"Optional compact-object feed unavailable ({query[:45]}): {exc}", file=sys.stderr)
             continue
-        for entry in feed.findall("a:entry", ATOM):
+        entries = feed.findall("a:entry", ATOM)
+        selection_audit.record('feed_received', query=query, count=len(entries))
+        for entry in entries:
             url = clean(entry.findtext("a:id", "", ATOM))
             arxiv_id = url.rsplit("/", 1)[-1].split("v")[0]
             title = clean(entry.findtext("a:title", "", ATOM))
             abstract = clean(entry.findtext("a:summary", "", ATOM))
             authors = [clean(a.findtext("a:name", "", ATOM)) for a in entry.findall("a:author", ATOM)]
-            if arxiv_id in seen or not paper_in_scope(title, abstract):
+            in_scope, scope_reason = scope_decision(title, abstract)
+            duplicate = arxiv_id in seen
+            selection_audit.record('feed_candidate', feed_query=query, id=arxiv_id,
+                                   title=title, abstract=abstract, authors=authors,
+                                   published=entry.findtext('a:published', '', ATOM),
+                                   updated=entry.findtext('a:updated', '', ATOM),
+                                   categories=[c.get('term') for c in entry.findall('a:category', ATOM)],
+                                   in_scope=in_scope, scope_reason=scope_reason,
+                                   duplicate=duplicate, admitted=bool(in_scope and not duplicate))
+            if duplicate or not in_scope:
                 continue
             seen.add(arxiv_id)
             papers.append({"id": arxiv_id, "url": f"https://arxiv.org/abs/{arxiv_id}", "title": title,
                            "abstract": abstract, "authors": authors, "published": entry.findtext("a:published", "", ATOM)[:10]})
+    selection_audit.record('feed_complete', admitted=len(papers))
     if len(papers) < 2:
         raise RuntimeError("Too few relevant research papers in arXiv feed")
     return papers
@@ -276,8 +304,8 @@ def research_theme(paper):
     if "white dwarf" in context or "white-dwarf" in context:
         return "white dwarfs and their binaries"
     if "neutron star" in context:
-        return "neutron-star observations"
-    return "black-hole observations"
+        return "neutron-star research"
+    return "other compact-object research"
 
 
 def recent_beats(previous, days=3):
@@ -291,31 +319,38 @@ def shortlist_papers(papers, previous):
     fresh = []
     for paper in papers:
         if paper["id"] in used:
+            selection_audit.record('shortlist_decision', id=paper['id'], decision='excluded_already_published')
             continue
         terms = tokens(paper["title"])
-        if any(len(terms & tokens(t)) / max(1, len(terms | tokens(t))) > .6 for t in old_titles):
+        matching_title = next((t for t in old_titles if len(terms & tokens(t)) / max(1, len(terms | tokens(t))) > .6), None)
+        if matching_title:
+            selection_audit.record('shortlist_decision', id=paper['id'], decision='excluded_similar_to_archive', matching_title=matching_title)
             continue
         fresh.append(paper)
-    # Observational/data-oriented papers first; still keep variety across object classes.
-    def score(p):
-        t = (p["title"] + " " + p["abstract"]).lower()
-        title = p["title"].lower()
-        return (2 * any(w in title for w in ["observation", "search", "detec", "constraint", "measurement", "study"]) +
-                any(w in t for w in ["telescope", "data", "spectrum", "timing", "gravitational-wave"]) -
-                2 * any(w in title for w in ["entropy", "non-commutative", "holonomies", "lovelock"]))
     recent = recent_beats(previous)
     selected = []
+    def components(p):
+        beat = research_theme(p)
+        recent_penalty = min(2, recent.count(beat))
+        same_beat_penalty = 2 * sum(research_theme(s) == beat for s in selected)
+        return {'beat':beat, 'recent_beat_penalty':recent_penalty,
+                'same_beat_penalty':same_beat_penalty, 'score':-recent_penalty-same_beat_penalty}
     # Diversify the *options* offered to the editor. This does not force a weak
     # paper into an issue when one beat has the strongest research that day.
+    # Equal scores retain feed order; no scientific merit ranking is implied.
     while fresh and len(selected) < 24:
-        paper = max(fresh, key=lambda p: (score(p) -
-                    min(2, recent.count(research_theme(p))) -
-                    2 * sum(research_theme(s) == research_theme(p) for s in selected),
-                    score(p)))
+        paper = max(fresh, key=lambda p: components(p)['score'])
+        scored = components(paper)
         fresh.remove(paper)
-        if any(len(tokens(paper["title"]) & tokens(p["title"])) / max(1, len(tokens(paper["title"]) | tokens(p["title"]))) > .35 for p in selected):
+        duplicate = next((p for p in selected if len(tokens(paper["title"]) & tokens(p["title"])) / max(1, len(tokens(paper["title"]) | tokens(p["title"]))) > .35), None)
+        if duplicate:
+            selection_audit.record('shortlist_decision', id=paper['id'], decision='excluded_similar_in_shortlist', matching_id=duplicate['id'], **scored)
             continue
         selected.append(paper)
+        selection_audit.record('shortlist_decision', id=paper['id'], decision='selected', rank=len(selected), **scored)
+    for paper in fresh:
+        selection_audit.record('shortlist_decision', id=paper['id'], decision='excluded_capacity', **components(paper))
+    selection_audit.record('shortlist_complete', ids=[p['id'] for p in selected], tie_break='feed_order')
     if len(selected) < 2:
         raise RuntimeError("Not enough unused, distinct papers for a new issue; no edition published")
     return selected
@@ -339,11 +374,11 @@ def plan_papers(candidates, previous):
     prompt = ("You are planning today's Darkstar science newspaper. Select 2 to 5 genuinely "
               "newsworthy, distinct, recent compact-object research preprints from the "
               "candidate list; choose the COUNT based on the strength and variety of today's work, "
-              "not a quota. Favor significant observational results, useful methods, or genuinely "
-              "insightful theory. Avoid speculative claims and weak marginal relevance. Include black "
+              "not a quota. Evaluate source-grounded observational results, useful methods and substantive "
+              "theoretical advances on their merits without automatically favoring one evidence type. Do not treat speculative models as established facts. Include black "
               "holes, neutron stars and white dwarfs when strong papers exist; do not force a quota for any class. "
               "Explicitly named quark/strange stars, boson/Proca stars and gravastars are in scope as speculative models, "
-              "but select them only for a substantive testable result and never treat a model as an observed class. Choose the strongest lead first. Prefer a lead that supports a clear broader question across multiple genuine research papers, when comparably strong source-grounded evidence exists; otherwise choose the strongest narrower lead. "
+              "when they offer substantive theoretical insight or testable results, and never treat a model as an observed class. Choose the strongest lead first. Prefer a lead that supports a clear broader question across multiple genuine research papers, when comparably strong source-grounded evidence exists; otherwise choose the strongest narrower lead. "
               "For each subsequent paper choose accessible or analysis to suit the source. If a team story is warranted, select people for the last paper, with at least two authors; prior collaboration must be verified separately. "
               "Actively consider a team story using the author lists, especially when team coverage has been absent recently. "
               "Last published team story date: " + str(last_profile or "none in supplied archive") + ". "
@@ -389,6 +424,7 @@ def plan_papers(candidates, previous):
                   "Do not weaken the selection criteria. Previous output: " + clean(raw)[:2500])
         plan = parse_ai_json(gateway_text(repair, RESEARCH_MODEL, "plan-repair", timeout=180, thinking="low"))
         planned = validate_plan(plan)
+    selection_audit.record('editor_plan', stage='initial_validated', ids=[p['id'] for p in planned], kinds=[p['planned_kind'] for p in planned], knowledge_slug=planned[0].get('planned_knowledge'), reported_reason=clean(plan.get('reason', ''))[:600])
     pattern = [p['planned_kind'] for p in planned]
     if len(recent_patterns) >= 2 and all(row['research_formats'] == pattern for row in recent_patterns[:2]):
         reconsider = (prompt + "\nYour first plan " + json.dumps(plan, ensure_ascii=False) +
@@ -398,11 +434,14 @@ def plan_papers(candidates, previous):
                       "If the repeated pattern is genuinely the best source-grounded choice, retain it and explain why. "
                       "Return the same JSON schema.")
         try:
-            alternate = validate_plan(parse_ai_json(gateway_text(reconsider, RESEARCH_MODEL, "plan-reconsider", timeout=180, thinking="low")))
+            alternative_plan = parse_ai_json(gateway_text(reconsider, RESEARCH_MODEL, "plan-reconsider", timeout=180, thinking="low"))
+            alternate = validate_plan(alternative_plan)
             planned = alternate
+            selection_audit.record('editor_plan', stage='reconsidered', ids=[p['id'] for p in planned], kinds=[p['planned_kind'] for p in planned], knowledge_slug=planned[0].get('planned_knowledge'), reported_reason=clean(alternative_plan.get('reason', ''))[:600])
             print("Editorial planner reconsidered a repeated edition pattern", file=sys.stderr)
         except (RuntimeError, ValueError, KeyError, TypeError) as exc:
             print(f"Editorial pattern reconsideration unavailable ({type(exc).__name__}); retaining validated plan", file=sys.stderr)
+    selection_audit.record('editor_plan', stage='final', ids=[p['id'] for p in planned], kinds=[p['planned_kind'] for p in planned], knowledge_slug=planned[0].get('planned_knowledge'))
     return planned
 
 
@@ -1971,6 +2010,7 @@ def main():
         rebuild_site(prior_issues())
         print(f"Edition {args.date} already exists; nothing changed")
         return
+    selection_audit.start(args.date, previous, dry_run=args.dry_run)
     candidates = shortlist_papers(fetch_papers(), previous)
     if args.dry_run:
         print(json.dumps([{k: p[k] for k in ("id", "title", "url")} for p in candidates], indent=2))
@@ -2055,6 +2095,7 @@ def main():
         except (RuntimeError, ValueError, ET.ParseError) as exc:
             print(f"Optional article visual {index} omitted ({type(exc).__name__})", file=sys.stderr)
             article["visual"] = None
+    selection_audit.record('final_selection', ids=[p['id'] for p in papers], kinds=kinds)
     issue = {"date": args.date, "papers": [{k: p[k] for k in ("id", "url", "title")} for p in papers],
              "articles": articles, "knowledge_entry": knowledge_entry, "image_prompt": image_prompt, "cover_name": cover.name,
              "cover_credit": cover_credit, "cover_caption": image_caption,
@@ -2063,6 +2104,7 @@ def main():
              "generated_at": dt.datetime.now(dt.timezone.utc).isoformat()}
     issue_file.write_text(json.dumps(issue, ensure_ascii=False, indent=2) + "\n")
     rebuild_site([issue] + previous)
+    selection_audit.record('edition_built', date=args.date, ids=[p['id'] for p in papers])
     print(f"Published {args.date}: {len(articles)} articles, {len(cover.read_bytes())} image bytes")
 
 
@@ -2071,7 +2113,10 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
+        selection_audit.finish('failed', error_type=type(exc).__name__)
         print(f"Publication stopped: {exc}", file=sys.stderr)
         sys.exit(1)
+    else:
+        selection_audit.finish('completed')
     finally:
         arxiv_request_log.summarize()

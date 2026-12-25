@@ -85,6 +85,9 @@ class EditorialDiversityTests(unittest.TestCase):
                                                                feed('Boson star oscillations', '2612.00005')]) as get:
             papers = publish.fetch_papers()
         self.assertIn('cat:hep-th', get.call_args.kwargs['params']['search_query'])
+        self.assertIn('ti:"black hole"', get.call_args.kwargs['params']['search_query'])
+        self.assertIn('ti:"quark star"', get.call_args.kwargs['params']['search_query'])
+        self.assertEqual(get.call_args.kwargs['params']['max_results'], 120)
         self.assertEqual(len({p['id'] for p in papers}), 5)
 
     def test_extra_optional_visuals_are_trimmed_without_losing_profile(self):
