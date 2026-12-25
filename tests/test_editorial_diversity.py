@@ -107,7 +107,7 @@ class EditorialDiversityTests(unittest.TestCase):
                  "abstract": "An observation of the jet near a black hole"}
         shortlisted = publish.shortlist_papers(pulsars + [other], [])
         self.assertIn("jet", {paper["id"] for paper in shortlisted})
-        self.assertLessEqual(len(shortlisted), 24)
+        self.assertLessEqual(len(shortlisted), 64)
 
     def test_recent_beats_uses_primary_papers_and_three_issues(self):
         issues = [{"papers": [{"title": "Pulsar timing"}]},

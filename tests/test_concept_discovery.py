@@ -5,6 +5,9 @@ from ops import discover_knowledge as discovery
 
 class ConceptDiscoveryTests(TestCase):
     def setUp(self):
+        arxiv_patch = patch.object(discovery, 'search_arxiv', return_value=[])
+        arxiv_patch.start()
+        self.addCleanup(arxiv_patch.stop)
         self.articles = [{'title': 'A black hole', 'body': 'The model uses Schwarzschild spacetime to compute a signal.'}, {'title': 'Other', 'body': 'Other text.'}]
         self.library = {'gaia': {'title':'Gaia', 'description':'Mission', 'aliases':['Gaia observatory']}}
         self.guides = {'black-holes':{'title':'Black holes'}}

@@ -75,12 +75,12 @@ class SelectionDecisionTests(unittest.TestCase):
 
 class ScoreTraceTests(unittest.TestCase):
     def test_capacity_exclusions_have_effective_scores(self):
-        papers=[{'id':str(i),'title':'Pulsar object'+chr(97+i//26)+chr(97+i%26),'abstract':'Pulsar'} for i in range(30)]
+        papers=[{'id':str(i),'title':'Pulsar object'+chr(97+i//26)+chr(97+i%26),'abstract':'Pulsar'} for i in range(72)]
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,{'DARKSTAR_SELECTION_LOG_DIR':d,'DARKSTAR_ARXIV_LOG_RUN':'c'*32}), patch.object(selection_audit,'_file',None), patch.object(selection_audit,'_failed',False):
             selection_audit.start('2026-12-25',[])
             result=publish.shortlist_papers(papers,[])
             events=[json.loads(line) for line in next(Path(d).glob('*.jsonl')).read_text().splitlines()]
             decisions=[e for e in events if e['event']=='shortlist_decision']
-            self.assertEqual(len(result),24)
-            self.assertEqual(sum(e['decision']=='excluded_capacity' for e in decisions),6)
+            self.assertEqual(len(result),64)
+            self.assertEqual(sum(e['decision']=='excluded_capacity' for e in decisions),8)
             self.assertTrue(all('score' in e and e['score']==-e['recent_beat_penalty']-e['same_beat_penalty'] for e in decisions))

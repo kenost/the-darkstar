@@ -45,6 +45,8 @@ IMAGE_MODEL = os.getenv("DARKSTAR_IMAGE_MODEL", "openai/gpt-image-2.5-flare")
 OPENCLAW_BIN = os.getenv("DARKSTAR_OPENCLAW_BIN", str(Path.home() / ".npm-global/bin/openclaw"))
 OPENCLAW_AGENT = os.getenv("DARKSTAR_OPENCLAW_AGENT", "darkstar-editor")
 ATOM = {"a": "http://www.w3.org/2005/Atom"}
+ARXIV_NS = '{http://arxiv.org/schemas/atom}'
+SHORTLIST_LIMIT = 64  # bounded for editor context and predictable cost
 HEADERS = {"User-Agent": "TheDarkstar/1.0 (research newspaper; contact via site)"}
 I_LOFAR_PHOTO = {
     "name": "i-lofar-telescope-odea-cc-by-sa-4.0.jpg",
@@ -153,10 +155,10 @@ def prior_issues():
     return sorted((json.loads(p.read_text()) for p in ISSUES.glob("*.json")), key=lambda x: x["date"], reverse=True)
 
 
-def scope_decision(title, abstract):
-    """Return a conservative, explainable compact-object scope decision."""
-    title = title.lower()
-    abstract = abstract.lower()
+def scope_decision(title, abstract, categories=()):
+    """Broad first-pass recall; final relevance is decided by the editor."""
+    title = title.lower().translate(str.maketrans({'–':'-', '—':'-', '−':'-'}))
+    abstract = abstract.lower().translate(str.maketrans({'–':'-', '—':'-', '−':'-'}))
     objects = (r"black[ -]holes?|neutron[ -]stars?|white[ -]dwarfs?|pulsars?|magnetars?|"
                r"quark[ -]stars?|strange[ -]stars?|boson[ -]stars?|proca[ -]stars?|gravastars?")
     if re.search(objects, title):
@@ -176,6 +178,18 @@ def scope_decision(title, abstract):
     context = objects + r'|black[ -]bounces?|fuzzballs?|(?:exotic|horizonless|ultracompact|ultra-compact)[ -]compact[ -]objects?'
     if re.search(theory, title) and re.search(context, abstract):
         return True, 'theory_title_with_compact_object_context'
+    # Do not require a separate subject keyword in the title when the abstract
+    # itself identifies the scientific subject. This is eligibility, not a
+    # claim of quality or a decision to publish.
+    if re.search(context, abstract):
+        return True, 'compact_object_in_abstract'
+    combined = title + ' ' + abstract
+    if re.search(r'\bcompact[ -]+binar(?:y|ies)\b', combined):
+        return True, 'compact_binary_in_title_or_abstract'
+    if re.search(r'gravitational[ -]+waves?|gravitational[ -]+radiation', combined):
+        return True, 'gravitational_wave_research_or_method'
+    if re.search(r'core[ -]+collapse', combined) and re.search(r'supernov|stellar[ -]+collapse', combined):
+        return True, 'core_collapse_research_or_method'
     return False, 'outside_compact_object_scope'
 
 
@@ -257,20 +271,23 @@ def fetch_papers():
             title = clean(entry.findtext("a:title", "", ATOM))
             abstract = clean(entry.findtext("a:summary", "", ATOM))
             authors = [clean(a.findtext("a:name", "", ATOM)) for a in entry.findall("a:author", ATOM)]
-            in_scope, scope_reason = scope_decision(title, abstract)
+            categories = [c.get('term') for c in entry.findall('a:category', ATOM) if c.get('term')]
+            comments = clean(entry.findtext(ARXIV_NS + 'comment', ''))
+            in_scope, scope_reason = scope_decision(title, abstract, categories)
             duplicate = arxiv_id in seen
             selection_audit.record('feed_candidate', feed_query=query, id=arxiv_id,
                                    title=title, abstract=abstract, authors=authors,
                                    published=entry.findtext('a:published', '', ATOM),
                                    updated=entry.findtext('a:updated', '', ATOM),
-                                   categories=[c.get('term') for c in entry.findall('a:category', ATOM)],
+                                   categories=categories, comments=comments,
                                    in_scope=in_scope, scope_reason=scope_reason,
                                    duplicate=duplicate, admitted=bool(in_scope and not duplicate))
             if duplicate or not in_scope:
                 continue
             seen.add(arxiv_id)
             papers.append({"id": arxiv_id, "url": f"https://arxiv.org/abs/{arxiv_id}", "title": title,
-                           "abstract": abstract, "authors": authors, "published": entry.findtext("a:published", "", ATOM)[:10]})
+                           "abstract": abstract, "authors": authors, "categories": categories, "comments": comments,
+                           "published": entry.findtext("a:published", "", ATOM)[:10]})
     selection_audit.record('feed_complete', admitted=len(papers))
     if len(papers) < 2:
         raise RuntimeError("Too few relevant research papers in arXiv feed")
@@ -301,6 +318,8 @@ def research_theme(paper):
         return "origins and populations"
     if re.search(r"entropy|quantum|hawking|horizon|singularit|gravity", title):
         return "gravity and horizons"
+    if re.search(r"gravitational[ -]+waves?|compact[ -]+binar", context):
+        return "mergers and gravitational waves"
     if "white dwarf" in context or "white-dwarf" in context:
         return "white dwarfs and their binaries"
     if "neutron star" in context:
@@ -338,7 +357,7 @@ def shortlist_papers(papers, previous):
     # Diversify the *options* offered to the editor. This does not force a weak
     # paper into an issue when one beat has the strongest research that day.
     # Equal scores retain feed order; no scientific merit ranking is implied.
-    while fresh and len(selected) < 24:
+    while fresh and len(selected) < SHORTLIST_LIMIT:
         paper = max(fresh, key=lambda p: components(p)['score'])
         scored = components(paper)
         fresh.remove(paper)
@@ -350,7 +369,7 @@ def shortlist_papers(papers, previous):
         selection_audit.record('shortlist_decision', id=paper['id'], decision='selected', rank=len(selected), **scored)
     for paper in fresh:
         selection_audit.record('shortlist_decision', id=paper['id'], decision='excluded_capacity', **components(paper))
-    selection_audit.record('shortlist_complete', ids=[p['id'] for p in selected], tie_break='feed_order')
+    selection_audit.record('shortlist_complete', ids=[p['id'] for p in selected], limit=SHORTLIST_LIMIT, tie_break='feed_order')
     if len(selected) < 2:
         raise RuntimeError("Not enough unused, distinct papers for a new issue; no edition published")
     return selected
@@ -369,6 +388,8 @@ def plan_papers(candidates, previous):
                         'knowledge_article': bool(issue.get('knowledge_entry'))}
                        for issue in previous[:7] if issue.get('articles')]
     inputs = [{**{k: p[k] for k in ("id", "title", "abstract", "authors", "published")},
+               "categories": p.get("categories", []),
+               "comments": p.get("comments", ""),
                "beat": research_theme(p)} for p in candidates]
     available_knowledge = {slug: {"title": entry["title"], "aliases": entry["aliases"]} for slug, entry in KNOWLEDGE_CANDIDATES.items() if slug not in KNOWLEDGE}
     prompt = ("You are planning today's Darkstar science newspaper. Select 2 to 5 genuinely "
@@ -377,6 +398,7 @@ def plan_papers(candidates, previous):
               "not a quota. Evaluate source-grounded observational results, useful methods and substantive "
               "theoretical advances on their merits without automatically favoring one evidence type. Do not treat speculative models as established facts. Include black "
               "holes, neutron stars and white dwarfs when strong papers exist; do not force a quota for any class. "
+              "Gravitational-wave detection or inference methods and core-collapse supernova research may be relevant even without an explicit compact-object name in the title or abstract. Evaluate each candidate's title, abstract and arXiv categories; a broad first-screen match does not establish relevance or quality. Distinguish original research from reviews and lecture notes, which may be useful background rather than news. "
               "Explicitly named quark/strange stars, boson/Proca stars and gravastars are in scope as speculative models, "
               "when they offer substantive theoretical insight or testable results, and never treat a model as an observed class. Choose the strongest lead first. Prefer a lead that supports a clear broader question across multiple genuine research papers, when comparably strong source-grounded evidence exists; otherwise choose the strongest narrower lead. "
               "For each subsequent paper choose accessible or analysis to suit the source. If a team story is warranted, select people for the last paper, with at least two authors; prior collaboration must be verified separately. "
@@ -644,10 +666,14 @@ class ArxivArticleText(HTMLParser):
             self.parts.append(data + " ")
 
 
+def valid_arxiv_id(identifier):
+    return bool(re.fullmatch(r'(?:\d{4}\.\d{4,5}|[a-z][a-z.-]{1,39}/\d{7})', identifier))
+
+
 def arxiv_html_fulltext(paper):
     """Use only the assigned arXiv paper's complete, bounded HTML rendering."""
     identifier = paper.get("id", "")
-    if not re.fullmatch(r"\d{4}\.\d{4,5}", identifier):
+    if not valid_arxiv_id(identifier):
         raise ValueError("Invalid arXiv identifier")
     url = f"https://arxiv.org/html/{identifier}"
     response = requests.get(url, headers=HEADERS, timeout=30, allow_redirects=False)
@@ -668,11 +694,13 @@ def arxiv_html_fulltext(paper):
     return extracted
 
 
-def enrich_with_fulltext(papers):
+def enrich_with_fulltext(papers, extract_profiles=True):
     """Read bounded excerpts of the original papers for explanatory depth."""
     if not shutil.which("pdftotext"):
         raise RuntimeError("pdftotext is required for source verification; publication stopped")
     for paper in papers:
+        if not valid_arxiv_id(paper.get('id', '')):
+            raise ValueError('Invalid arXiv identifier')
         extracted = ""
         try:
             response = requests.get(f"https://arxiv.org/pdf/{paper['id']}", headers=HEADERS, timeout=30)
@@ -681,7 +709,7 @@ def enrich_with_fulltext(papers):
                 raise ValueError("Original PDF is invalid or exceeds the 12 MB limit")
             extracted = subprocess.run(["pdftotext", "-raw", "-", "-"], input=response.content,
                                        capture_output=True, timeout=25, check=True).stdout.decode(errors="replace")
-            if paper is papers[0] or paper is papers[-1]:
+            if extract_profiles and (paper is papers[0] or paper is papers[-1]):
                 front = subprocess.run(["pdftotext", "-f", "1", "-l", "1", "-layout", "-", "-"],
                                        input=response.content, capture_output=True, timeout=15, check=True)
                 paper["frontmatter_excerpt"] = clean(front.stdout.decode(errors="replace"))[:3500]

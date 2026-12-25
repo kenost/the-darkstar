@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Propose one source-reviewed background concept from real edition text.
 
-This optional workflow never trusts model-supplied URLs. NASA's public search
-index supplies source URLs, and only its exact trusted host is fetched. It does
-not write or publish anything; the caller owns the audited edition archive.
+This optional workflow never trusts model-supplied URLs. It uses NASA's public
+index and arXiv's API, then fetches original source text and independently
+checks relevance and evidence. It does not publish on its own.
 """
 import json
 import re
 import sys
+import time
 import unicodedata
 from pathlib import Path
 from urllib.parse import urlparse
+import xml.etree.ElementTree as ET
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,6 +121,56 @@ def search_nasa(term):
     return sources
 
 
+def search_arxiv(term):
+    """Find real original sources for a specific concept, preferring reviews.
+
+    Only IDs returned by arXiv itself are accepted. A result's metadata is a
+    discovery hint, never a substitute for the independently reviewed text.
+    """
+    query = publish.clean(term).translate(str.maketrans({'–':'-', '—':'-', '−':'-'}))
+    if not 6 <= len(query) <= 80 or not re.fullmatch(r'[\w .-]+', query, re.UNICODE):
+        return []
+    words = [w.casefold() for w in re.findall(r'[^\W_]+', query, re.UNICODE) if len(w) >= 3]
+    if not words:
+        return []
+    # This subprocess has its own pacing clock; wait before its first API call.
+    time.sleep(3)
+    response = publish.arxiv_api_get({'search_query':'all:"' + query + '"', 'start':0,
+                                      'max_results':10, 'sortBy':'relevance', 'sortOrder':'descending'}, timeout=20)
+    feed = ET.fromstring(response.content)
+    candidates=[]; seen=set()
+    for entry in feed.findall('a:entry',publish.ATOM):
+        raw=entry.findtext('a:id','',publish.ATOM)
+        parsed=urlparse(raw)
+        if parsed.scheme not in ('http','https') or parsed.hostname not in ('arxiv.org','www.arxiv.org','export.arxiv.org') or not parsed.path.startswith('/abs/'):
+            continue
+        identifier=re.sub(r'v\d+$','',parsed.path[5:])
+        if not publish.valid_arxiv_id(identifier) or identifier in seen: continue
+        title=publish.clean(entry.findtext('a:title','',publish.ATOM))
+        abstract=publish.clean(entry.findtext('a:summary','',publish.ATOM))
+        combined=(title+' '+abstract).casefold()
+        if not title or not all(word in combined for word in words): continue
+        comment=publish.clean(entry.findtext(publish.ARXIV_NS+'comment',''))
+        is_review=bool(re.search(r'\b(?:review|lecture notes|pedagogical|tutorial|primer)\b',title+' '+comment,re.I))
+        candidates.append({'id':identifier,'title':title,'abstract':abstract,
+                           'authors':[publish.clean(a.findtext('a:name','',publish.ATOM)) for a in entry.findall('a:author',publish.ATOM)],
+                           'review_hint':is_review})
+        seen.add(identifier)
+    candidates.sort(key=lambda paper: not paper['review_hint'])
+    sources=[]
+    for paper in candidates[:2]:
+        try:
+            publish.enrich_with_fulltext([paper], extract_profiles=False)
+        except (RuntimeError, ValueError, OSError, requests.RequestException) as exc:
+            # A failed source may be a rate limit; do not keep trying other
+            # originals or switch endpoints to evade one.
+            print('arXiv background source unavailable:',type(exc).__name__,file=sys.stderr)
+            break
+        sources.append({'url':'https://arxiv.org/abs/'+paper['id'], 'text':paper['fulltext_excerpt'][:100000]})
+        if len(sources) < 2: time.sleep(3)
+    return sources
+
+
 def supporting_papers(papers, term):
     """Reuse actual original-paper excerpts; never trust a generated URL."""
     sources = []
@@ -161,11 +213,17 @@ def discover(articles, knowledge, guides, date, papers=None):
     choice = select_concept(articles, knowledge, guides)
     if not choice:
         return None
-    sources = search_nasa(choice['term'])
+    sources = []
+    for label, search in (('NASA', search_nasa), ('arXiv', search_arxiv)):
+        try:
+            sources.extend(search(choice['term']))
+        except (requests.RequestException, ET.ParseError, RuntimeError, ValueError, OSError) as exc:
+            print(f'{label} concept search unavailable:', type(exc).__name__, file=sys.stderr)
     if not sources:
-        print('Concept discovery skipped: no relevant authoritative source', file=sys.stderr)
+        print('Concept discovery skipped: no relevant independently discovered source', file=sys.stderr)
         return None
     sources += supporting_papers(papers, choice['term'])
+    sources = list({source['url']: source for source in sources}.values())
     if not adequate_sources(choice['term'], sources):
         print('Concept discovery skipped: sources do not explain the concept sufficiently', file=sys.stderr)
         return None
