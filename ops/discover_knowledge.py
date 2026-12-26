@@ -210,23 +210,27 @@ def adequate_sources(term, sources):
 
 def discover(articles, knowledge, guides, date, papers=None):
     """Return an audited issue knowledge_entry, or None when no suitable source exists."""
+    print('CONCEPT phase=select attempt=1', file=sys.stderr, flush=True)
     choice = select_concept(articles, knowledge, guides)
     if not choice:
         return None
     sources = []
+    print('CONCEPT phase=source_search attempt=1', file=sys.stderr, flush=True)
     for label, search in (('NASA', search_nasa), ('arXiv', search_arxiv)):
         try:
             sources.extend(search(choice['term']))
         except (requests.RequestException, ET.ParseError, RuntimeError, ValueError, OSError) as exc:
             print(f'{label} concept search unavailable:', type(exc).__name__, file=sys.stderr)
     if not sources:
-        print('Concept discovery skipped: no relevant independently discovered source', file=sys.stderr)
+        print('CONCEPT phase=source_search attempt=1 result=skipped reason=no_independent_source', file=sys.stderr, flush=True)
         return None
     sources += supporting_papers(papers, choice['term'])
     sources = list({source['url']: source for source in sources}.values())
+    print('CONCEPT phase=source_review attempt=1', file=sys.stderr, flush=True)
     if not adequate_sources(choice['term'], sources):
-        print('Concept discovery skipped: sources do not explain the concept sufficiently', file=sys.stderr)
+        print('CONCEPT phase=source_review attempt=1 result=rejected reason=insufficient_explanation', file=sys.stderr, flush=True)
         return None
+    print('CONCEPT phase=draft_and_review attempt=1', file=sys.stderr, flush=True)
     result = draft_knowledge.draft(choice['term'], sources, concept=True)
     entry = result['draft']
     entry['aliases'] = [choice['term']]

@@ -83,6 +83,23 @@ class ConceptDiscoveryTests(TestCase):
             with self.assertRaises(TimeoutError):
                 discovery.publish.run_concept_worker(self.articles,self.library,self.guides,'2026-12-18',[],1)
         kill.assert_called_once_with(1234,discovery.publish.signal.SIGTERM)
+    def test_worker_failure_preserves_phase_and_start_of_error(self):
+        from unittest.mock import Mock
+        p = Mock(pid=1234, returncode=1)
+        p.communicate.return_value = ('', 'CONCEPT phase=draft_and_review attempt=1\nKNOWLEDGE phase=review attempt=3 approved=false reason=Missing context\nValueError: Independent review did not approve candidate')
+        with patch.object(discovery.publish.subprocess, 'Popen', return_value=p):
+            with self.assertRaisesRegex(RuntimeError, 'phase=review attempt=3.*Missing context'):
+                discovery.publish.run_concept_worker(self.articles,self.library,self.guides,'2026-12-18',[],10)
+
+    def test_worker_timeout_preserves_last_phase(self):
+        import subprocess
+        from unittest.mock import Mock
+        p = Mock(pid=1234, returncode=None)
+        p.communicate.side_effect = [subprocess.TimeoutExpired('worker',1), ('', 'CONCEPT phase=source_review attempt=1\n')]
+        with patch.object(discovery.publish.subprocess,'Popen',return_value=p), patch.object(discovery.publish.os,'killpg'):
+            with self.assertRaisesRegex(TimeoutError, 'phase=source_review'):
+                discovery.publish.run_concept_worker(self.articles,self.library,self.guides,'2026-12-18',[],1)
+
     def test_paper_sources_are_real_ids_and_contain_term(self):
         papers=[{'id':'2612.25353','fulltext_excerpt':'Bondi radius ' + 'physics '*100}, {'id':'evil/path','fulltext_excerpt':'Bondi radius ' + 'physics '*100}, {'id':'2612.00001','fulltext_excerpt':'different '*100}]
         found=discovery.supporting_papers(papers,'Bondi radius')

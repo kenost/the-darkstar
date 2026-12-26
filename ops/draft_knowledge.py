@@ -83,10 +83,11 @@ def draft(subject, sources, *, concept=False):
     urls = {s['url'] for s in sources}
     previous, issues = None, None
     for attempt in range(3):
+        print(f"KNOWLEDGE phase=draft attempt={attempt + 1}", file=sys.stderr, flush=True)
         request = prompt
         if issues:
             request += ('\nIndependent reviewer requested these corrections: ' + json.dumps(issues, ensure_ascii=False) +
-                        '\nRevise or remove unsupported claims; do not invent facts. Previous draft: ' + json.dumps(previous, ensure_ascii=False))
+                        '\nRevise or remove unsupported claims; remove a peripheral example or comparison if it cannot be supported, while retaining a correct, source-grounded explanation of the central concept. Do not invent facts. Previous draft: ' + json.dumps(previous, ensure_ascii=False))
         result = publish.parse_ai_json(publish.gateway_text(request, publish.RESEARCH_MODEL, 'knowledge-draft', timeout=420))
         if not isinstance(result.get('sections'), list) or not result['sections'] or not isinstance(result.get('sources'), list) or not result['sources']:
             raise ValueError('Incomplete knowledge draft')
@@ -108,6 +109,7 @@ def draft(subject, sources, *, concept=False):
             if verdict.get('approved') is True and verdict.get('issues') == []:
                 try:
                     validate_references(verdict.get('evidence_refs'), sources)
+                    print(f'KNOWLEDGE phase=review attempt={attempt + 1} approved=true', file=sys.stderr, flush=True)
                     return {'draft': result, 'review': verdict, 'source_urls': sorted(urls)}
                 except ValueError:
                     if review_attempt:
@@ -115,6 +117,7 @@ def draft(subject, sources, *, concept=False):
                     continue
             break
         issues = verdict.get('issues')
+        print(f"KNOWLEDGE phase=review attempt={attempt + 1} approved=false reason={publish.clean(str(issues))[:700]}", file=sys.stderr, flush=True)
         if not isinstance(issues, list) or not issues or any(not isinstance(issue, str) for issue in issues):
             raise ValueError('Invalid or unexplained knowledge review rejection')
         previous = result

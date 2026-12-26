@@ -24,6 +24,7 @@ from urllib.parse import urlparse
 import requests
 from ops import arxiv_request_log
 from ops import selection_audit
+from ops import arxiv_metadata_cache
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
 from latex2mathml.converter import convert as latex_to_mathml
@@ -264,6 +265,7 @@ def fetch_papers():
             print(f"Optional compact-object feed unavailable ({query[:45]}): {exc}", file=sys.stderr)
             continue
         entries = feed.findall("a:entry", ATOM)
+        arxiv_metadata_cache.store(entries)
         selection_audit.record('feed_received', query=query, count=len(entries))
         for entry in entries:
             url = clean(entry.findtext("a:id", "", ATOM))
@@ -486,6 +488,22 @@ def bibliography_arxiv_ids(extracted, current_id):
                               if i != current_id))[:40]
 
 
+def resolve_arxiv_metadata(ids):
+    """Fetch only missing ID metadata; cached entries never replace original full text."""
+    ids = list(dict.fromkeys(i for i in ids if re.fullmatch(r"\d{4}\.\d{4,5}", i)))
+    found = arxiv_metadata_cache.get(ids)
+    missing = [i for i in ids if i not in found]
+    if missing:
+        response = arxiv_api_get({"id_list": ",".join(missing)}, timeout=20)
+        response.raise_for_status()
+        entries = ET.fromstring(response.content).findall("a:entry", ATOM)
+        entries = [e for e in entries if arxiv_metadata_cache.identifier(e) in missing]
+        arxiv_metadata_cache.store(entries)
+        found.update({arxiv_metadata_cache.identifier(e): e for e in entries})
+    print(f"arXiv metadata cache: {len(ids)-len(missing)} hit, {len(missing)} requested", file=sys.stderr)
+    return [found[i] for i in ids if i in found]
+
+
 def enrich_cited_research(papers, has_people, assigned_kinds=None):
     """Resolve a few bibliography IDs to primary abstracts for advanced briefings."""
     for paper, kind in zip(papers, assigned_kinds or article_kinds(len(papers), has_people)):
@@ -494,11 +512,9 @@ def enrich_cited_research(papers, has_people, assigned_kinds=None):
         if kind != "analysis" or not ids:
             continue
         try:
-            response = arxiv_api_get({"id_list": ",".join(ids[:30])}, timeout=20)
-            response.raise_for_status()
-            root = ET.fromstring(response.content)
+            entries = resolve_arxiv_metadata(ids[:30])
             records = []
-            for entry in root.findall("a:entry", ATOM):
+            for entry in entries:
                 match = re.search(r"(?:abs/)(\d{4}\.\d{4,5})(?:v\d+)?", entry.findtext("a:id", "", ATOM))
                 if not match or match.group(1) not in ids:
                     continue
@@ -1869,29 +1885,33 @@ def run_bounded_editorial_worker(module, payload, timeout):
     try:
         out, err = process.communicate(json.dumps(payload, ensure_ascii=False), timeout=timeout)
     except subprocess.TimeoutExpired:
+        timeout_err = ''
         try:
             os.killpg(process.pid, signal.SIGTERM)
         except ProcessLookupError:
             pass
         try:
-            process.communicate(timeout=3)
+            _, timeout_err = process.communicate(timeout=3)
         except subprocess.TimeoutExpired:
             try:
                 os.killpg(process.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
             try:
-                process.communicate(timeout=3)
+                _, timeout_err = process.communicate(timeout=3)
             except subprocess.TimeoutExpired:
                 # Avoid waiting on inherited pipes held open outside this group.
                 for stream in (process.stdin, process.stdout, process.stderr):
                     if stream and not stream.closed:
                         stream.close()
-        raise TimeoutError('optional editorial research exceeded its time budget')
+        diagnostics = [line for line in (timeout_err or '').splitlines() if line.startswith(('CONCEPT ', 'KNOWLEDGE '))]
+        raise TimeoutError('optional editorial research exceeded its time budget' + (': ' + clean(' | '.join(diagnostics[-8:]))[:1600] if diagnostics else ''))
     if process.returncode:
-        raise RuntimeError('editorial worker failed: ' + clean(err)[-180:])
+        diagnostics = [line for line in err.splitlines() if line.startswith(('CONCEPT ', 'KNOWLEDGE '))]
+        raise RuntimeError('editorial worker failed: ' + clean(' | '.join(diagnostics[-8:]) + ' | ' + err[-800:])[:2600])
     if err.strip():
-        print(f'{module.rsplit(".", 1)[-1]}:', clean(err)[:300], file=sys.stderr)
+        diagnostics = [line for line in err.splitlines() if line.startswith(('CONCEPT ', 'KNOWLEDGE '))]
+        print(f'{module.rsplit(".", 1)[-1]}:', clean(' | '.join(diagnostics[-8:]) if diagnostics else err)[:2600], file=sys.stderr)
     return json.loads(out)
 
 
@@ -1971,7 +1991,7 @@ def discover_optional_knowledge(articles, existing_entry, date, papers=None, tim
         print(f'Concept discovery: approved {slug}', file=sys.stderr)
         return result
     except Exception as exc:
-        print(f"Optional concept discovery skipped ({type(exc).__name__}): {clean(str(exc))[:180]}", file=sys.stderr)
+        print(f"Optional concept discovery skipped ({type(exc).__name__}): {clean(str(exc))[:2800]}", file=sys.stderr)
         return None
 
 

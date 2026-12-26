@@ -7,6 +7,9 @@ import publish
 
 class EditorialDiversityTests(unittest.TestCase):
     def setUp(self):
+        cache_patch = patch.object(publish.arxiv_metadata_cache, "store")
+        cache_patch.start()
+        self.addCleanup(cache_patch.stop)
         self.sleep = patch.object(publish.time, "sleep").start()
         self.addCleanup(patch.stopall)
         publish._last_arxiv_api_request = None

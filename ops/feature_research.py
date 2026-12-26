@@ -29,11 +29,9 @@ def verify_support(refs, sources):
 
 def resolve_metadata(ids):
     """Resolve selected IDs against arXiv; discovery hints are never treated as abstracts."""
-    response = publish.arxiv_api_get({'id_list': ','.join(ids)}, timeout=20)
-    response.raise_for_status()
-    root = publish.ET.fromstring(response.content)
+    entries = publish.resolve_arxiv_metadata(ids)
     records = {}
-    for entry in root.findall('a:entry', publish.ATOM):
+    for entry in entries:
         match = re.search(r'/abs/(\d{4}\.\d{4,5})(?:v\d+)?$', entry.findtext('a:id', '', publish.ATOM))
         if not match or match.group(1) not in ids:
             continue

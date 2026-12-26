@@ -1,4 +1,5 @@
 import json
+import tempfile
 import unittest
 from unittest.mock import patch
 import publish
@@ -6,6 +7,11 @@ from ops import feature_research as f
 
 class FeatureResearchTests(unittest.TestCase):
     def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = patch.dict('os.environ', {'DARKSTAR_ARXIV_CACHE_DIR': tmp.name})
+        env.start()
+        self.addCleanup(env.stop)
         self.lead={'id':'2612.11111','title':'Compact binary','abstract':'An unseen companion','authors':['A'], 'published':'2026-12-17','url':'https://arxiv.org/abs/2612.11111','fulltext_excerpt':'Primary paper discusses the orbit and measured mass. '*25, 'bibliography_ids':[]}
         self.other={'id':'2612.22222','title':'Companion binaries','abstract':'A related measurement','authors':['B'],'published':'2026-12-16'}
         self.evidence='The original supporting study reports a related observational result.'

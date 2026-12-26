@@ -9,6 +9,11 @@ import publish
 from ops import selection_audit
 
 class SelectionAuditTests(unittest.TestCase):
+    def setUp(self):
+        cache_patch = patch.object(publish.arxiv_metadata_cache, "store")
+        cache_patch.start()
+        self.addCleanup(cache_patch.stop)
+
     def test_expanded_scope_is_still_compact_object_grounded(self):
         yes=[('Shadows of black bounces in Einstein gravity','Nonlinear electrodynamics'),('Covariant quantum mechanics in curved spacetime','We study black hole horizons.'),('Hawking radiation and the event horizon','Our calculation concerns a black hole.'),('Wormhole signatures in compact gravity','We compare with a black hole.')]
         for title,abstract in yes:
