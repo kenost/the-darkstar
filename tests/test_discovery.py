@@ -25,6 +25,19 @@ class DiscoveryTests(unittest.TestCase):
                 "generated_at": "2026-12-03T08:00:00+00:00",
                 "cover_name": "cover.png"}
 
+    def test_homepage_seo_is_stable_and_archive_remains_dated(self):
+        issue = self.issue()
+        home = publish.render_issue(issue, [])
+        archive = publish.render_issue(issue, [], '../../')
+        self.assertIn('<title>The Darkstar | Black Holes, Neutron Stars &amp; Gravitational Waves</title>', home)
+        self.assertIn('Research news and explainers on black holes', home)
+        self.assertIn('href="https://thedarkstar.org/favicon.png"', home)
+        data = json.loads(home.split('<script type="application/ld+json">')[1].split('</script>')[0])
+        self.assertEqual((data['@type'], data['name'], data['url']), ('WebSite', 'The Darkstar', publish.CANONICAL_BASE))
+        self.assertIn('<title>The Darkstar — 2026-12-03</title>', archive)
+        self.assertNotIn('application/ld+json', archive)
+        self.assertIn(publish.esc(issue['articles'][0]['deck']), archive)
+
     def test_story_url_is_paper_based_and_metadata_is_escaped(self):
         issue = self.issue()
         path = publish.story_path(issue, 0)
