@@ -38,6 +38,16 @@ class DiscoveryTests(unittest.TestCase):
         self.assertNotIn('application/ld+json', archive)
         self.assertIn(publish.esc(issue['articles'][0]['deck']), archive)
 
+    def test_back_issues_exclude_current_edition(self):
+        current = self.issue()
+        older = self.issue()
+        older["date"] = "2026-12-02"
+        home = publish.render_issue(current, [older])
+        archive = home.split('<section class="archive"', 1)[1].split('</section>', 1)[0]
+        self.assertIn('issues/2026-12-02/', archive)
+        self.assertNotIn('issues/2026-12-03/', archive)
+        self.assertIn('issues/2026-12-03/', home.split('<section class="archive"', 1)[0])
+
     def test_story_url_is_paper_based_and_metadata_is_escaped(self):
         issue = self.issue()
         path = publish.story_path(issue, 0)

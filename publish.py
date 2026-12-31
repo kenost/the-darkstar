@@ -1529,7 +1529,7 @@ def render_issue(issue, previous, prefix=""):
     page_description = edition_description if prefix else "Research news and explainers on black holes, neutron stars, gravitational waves and the physics of extreme objects. Read the latest edition of The Darkstar."
     website_data = '' if prefix else '<script type="application/ld+json">' + json.dumps({"@context":"https://schema.org", "@type":"WebSite", "name":"The Darkstar", "url":CANONICAL_BASE}, ensure_ascii=False).replace('<', '\\u003c') + '</script>'
     cover_url = CANONICAL_BASE + "assets/" + issue.get("cover_name", date + "-cover.png")
-    archive = [(date, issue)] + [(x["date"], x) for x in previous]
+    archive = [(x["date"], x) for x in previous if x["date"] < date]
     archive_links = "".join(f'<li><a href="{prefix}issues/{esc(d)}/">{esc(d)} <span>{esc(x["articles"][0]["title"])}</span></a></li>' for d, x in archive[:30])
     nav = f'<nav><a href="#today">Today’s edition</a><a href="#stories">Stories</a><a href="{prefix}topics/">Topics</a><a href="{prefix}guides/">Guides</a><a href="{prefix}knowledge/">Library</a><a href="#archive">Archive</a><a href="#follow">Follow</a><a href="#about">About</a></nav>'
     def teaser(a, index):
