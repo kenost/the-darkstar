@@ -1530,7 +1530,23 @@ def render_issue(issue, previous, prefix=""):
     website_data = '' if prefix else '<script type="application/ld+json">' + json.dumps({"@context":"https://schema.org", "@type":"WebSite", "name":"The Darkstar", "url":CANONICAL_BASE}, ensure_ascii=False).replace('<', '\\u003c') + '</script>'
     cover_url = CANONICAL_BASE + "assets/" + issue.get("cover_name", date + "-cover.png")
     archive = [(x["date"], x) for x in previous if x["date"] < date]
-    archive_links = "".join(f'<li><a href="{prefix}issues/{esc(d)}/">{esc(d)} <span>{esc(x["articles"][0]["title"])}</span></a></li>' for d, x in archive[:30])
+    issue_day = dt.date.fromisoformat(date)
+    recent, older_weeks = [], {}
+    def archive_item(d, x):
+        return (f'<li><a href="{esc(CANONICAL_BASE)}issues/{esc(d)}/">{esc(d)} '
+                f'<span>{esc(x["articles"][0]["title"])}</span></a></li>')
+    for d, item in archive:
+        day = dt.date.fromisoformat(d)
+        if (issue_day - day).days <= 7:
+            recent.append(archive_item(d, item))
+        else:
+            monday = day - dt.timedelta(days=day.weekday())
+            older_weeks.setdefault(monday, []).append(archive_item(d, item))
+    archive_links = '<ul>' + ''.join(recent) + '</ul>' if recent else '<p>No earlier editions in the past seven days.</p>'
+    for monday, items in sorted(older_weeks.items(), reverse=True):
+        sunday = monday + dt.timedelta(days=6)
+        label = f"{monday:%b %d, %Y} – {sunday:%b %d, %Y}"
+        archive_links += f'<details class="archive-week"><summary>Week of {esc(label)}</summary><ul>{"".join(items)}</ul></details>'
     nav = f'<nav><a href="#today">Today’s edition</a><a href="#stories">Stories</a><a href="{prefix}topics/">Topics</a><a href="{prefix}guides/">Guides</a><a href="{prefix}knowledge/">Library</a><a href="#archive">Archive</a><a href="#follow">Follow</a><a href="#about">About</a></nav>'
     def teaser(a, index):
         label = {"accessible": "The explainer", "analysis": "Deep field", "people": "Research people"}[a["kind"]]
@@ -1569,7 +1585,7 @@ def render_issue(issue, previous, prefix=""):
 <div class="leadgrid"><div class="leadcopy"><div class="eyebrow">COMPACT OBJECT RESEARCH / THE LEAD</div><h1><a href="{prefix}{story_path(issue, 0)}">{esc(lead["title"])}</a></h1>{topic_badges(lead)}<p class="leaddeck">{esc(lead["deck"])}</p><a class="continue" href="{prefix}{story_path(issue, 0)}">Continue reading <span>→</span></a></div><figure class="cover"><img src="{prefix}assets/{esc(issue.get('cover_name', date + '-cover.png'))}" alt="{esc(issue.get('cover_alt', 'Conceptual illustration inspired by the lead research paper'))}"><figcaption>{esc(issue.get('cover_caption', 'Conceptual illustration of the lead research, not a specific observation.'))} <a href="{esc(lead["source"]["url"])}">Original paper ↗</a></figcaption></figure></div>
 <div class="teasers" id="stories">{''.join(teaser(a, i) for i, a in enumerate(issue['articles']) if i)}{knowledge_teaser}</div></section>
 {edition_content}
-<section class="archive" id="archive"><div class="rule-title"><span>Back issues</span><span>THE OBSERVATORY ARCHIVE</span></div><ul>{archive_links}</ul></section>
+<section class="archive" id="archive"><div class="rule-title"><span>Back issues</span><span>THE OBSERVATORY ARCHIVE</span></div>{archive_links}</section>
 <section class="follow" id="follow"><div class="rule-title"><span>Follow The Darkstar</span><span>ONE EDITION, WHEN PUBLISHED</span></div><p>Get a link to each new edition, with its story titles and short introductions. Follow by email through follow.it, or add the RSS feed to your preferred reader.</p><div class="follow-actions"><a class="follow-button" href="{esc(FOLLOW_URL)}" target="_blank" rel="noopener noreferrer">Follow by email ↗</a><a class="feed-link" href="{prefix}feed.xml">RSS feed ↗</a></div><p class="follow-note">On follow.it, enter <code>{esc(FEED_URL)}</code> in the search box and choose email delivery. You can unfollow using the link in any email or from <a href="https://follow.it/followed-feeds" target="_blank" rel="noopener noreferrer">your followed feeds</a>. Delivery may lag publication by several hours.</p></section>
 <section class="about" id="about"><div><div class="eyebrow">ABOUT THE DARKSTAR</div><h2>A daily paper for the extraordinary, held to ordinary standards of evidence.</h2></div><p>Every edition starts with recent, freely available research. AI assists with drafting and illustration; source links, limitations, and preprint status travel with every story. Automated source checks are not independent fact-checking. An automated selection check avoids repeating papers and recent angles. Artwork is conceptual, never passed off as data.</p></section></main>
 <footer><strong>THE DARKSTAR</strong><span>Made for curious minds. Published daily when verified source material and generation are available.</span><a href="#today">Back to top ↑</a></footer></body></html>'''

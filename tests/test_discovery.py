@@ -48,6 +48,25 @@ class DiscoveryTests(unittest.TestCase):
         self.assertNotIn('issues/2026-12-03/', archive)
         self.assertIn('issues/2026-12-03/', home.split('<section class="archive"', 1)[0])
 
+    def test_archive_groups_older_issues_by_calendar_week(self):
+        current = self.issue()
+        current["date"] = "2027-01-04"
+        def dated(date):
+            item = self.issue()
+            item["date"] = date
+            return item
+        home = publish.render_issue(current, [dated("2027-01-03"), dated("2026-12-28"),
+                                              dated("2026-12-27"), dated("2026-11-01")])
+        archive = home.split('<section class="archive"', 1)[1].split('</section>', 1)[0]
+        visible, groups = archive.split('<details', 1)
+        self.assertIn('issues/2027-01-03/', visible)
+        self.assertIn('issues/2026-12-28/', visible)
+        self.assertNotIn('issues/2026-12-27/', visible)
+        self.assertIn('issues/2026-12-27/', groups)
+        self.assertIn('issues/2026-11-01/', groups)
+        self.assertIn('Dec 21, 2026 – Dec 27, 2026', groups)
+        self.assertNotIn('issues/2027-01-04/', archive)
+
     def test_story_url_is_paper_based_and_metadata_is_escaped(self):
         issue = self.issue()
         path = publish.story_path(issue, 0)
