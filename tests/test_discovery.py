@@ -110,6 +110,12 @@ class DiscoveryTests(unittest.TestCase):
             with patch.object(publish, "SITE", Path(directory)):
                 publish.rebuild_site([issue])
                 self.assertTrue((Path(directory) / publish.story_path(issue, 0) / "index.html").is_file())
+                for page in (Path(directory) / "index.html", Path(directory) / publish.story_path(issue, 0) / "index.html", Path(directory) / "knowledge" / "gaia" / "index.html", Path(directory) / "guides" / "black-holes" / "index.html", Path(directory) / "topics" / "index.html"):
+                    text = page.read_text()
+                    self.assertEqual(text.count('data-goatcounter="https://thedarkstar.goatcounter.com/count"'), 1)
+                    self.assertIn('https://gc.zgo.at/count.js', text)
+                    self.assertIn('cookieless audience measurement', text)
+
                 sitemap = ET.parse(Path(directory) / "sitemap.xml")
                 urls = [x.text for x in sitemap.getroot().iter() if x.tag.endswith("loc")]
                 self.assertEqual(len(urls), 26 + 1 + len(publish.KNOWLEDGE))

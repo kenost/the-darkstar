@@ -1886,6 +1886,20 @@ def rebuild_site(issues):
         if not re.fullmatch(r"[a-z0-9-]+\.svg", name):
             raise ValueError(f"Invalid guide diagram name: {name}")
         shutil.copyfile(ROOT / "guide_assets" / name, diagram_dir / name)
+    # Add the public, cookieless analytics beacon to every generated page.
+    # The notice is intentionally concise and does not claim legal exemption.
+    beacon = ('<p class="analytics-notice">This site uses GoatCounter for cookieless '
+              'audience measurement. See <a href="https://www.goatcounter.com/help/privacy">'
+              'GoatCounter privacy information</a>.</p>'
+              '<script data-goatcounter="https://thedarkstar.goatcounter.com/count" '
+              'async src="https://gc.zgo.at/count.js"></script>')
+    for page in SITE.rglob("index.html"):
+        if page.is_symlink():
+            raise RuntimeError("Refusing to modify a symlinked page")
+        content = page.read_text(encoding="utf-8")
+        if content.count("</body>") != 1:
+            raise RuntimeError(f"Invalid HTML body in {page}")
+        page.write_text(content.replace("</body>", beacon + "</body>"), encoding="utf-8")
     write_feed(issues)
     write_sitemap(issues)
     # Search Console and future AdSense proofs are public site files, not credentials.
